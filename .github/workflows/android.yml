@@ -1,0 +1,73 @@
+name: APK Android
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+
+      - name: Clé de signature
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/alibaby.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/alibaby.jks" >> "$GITHUB_ENV"
+
+      - name: Compilation de l'APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          if [ -n "$KEYSTORE_FILE" ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/ali-baby.apk"
+          else
+            echo "::warning::Pas de clé de signature : APK de test, les mises à jour demanderont une désinstallation."
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/ali-baby.apk"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ali-baby-apk
+          path: ali-baby.apk
+
+      - name: Publication (Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Ali-Baby 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: ali-baby.apk
+          make_latest: true
+          body: |
+            Installation : ouvrir ce lien sur le téléphone Android, télécharger `ali-baby.apk`, puis autoriser l'installation.
+            Une nouvelle version s'installe par-dessus l'ancienne, sans perte de données.

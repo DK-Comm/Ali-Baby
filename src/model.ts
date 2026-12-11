@@ -1,0 +1,258 @@
+// Modèle de données et calculs purs (aucune dépendance navigateur).
+
+export interface Feed {
+  id: string
+  ts: string // ISO — début du biberon / de la tétée
+  author: string
+  breastMin: number
+  bottleMl: number // quantité bue
+  preparedMl: number | null // quantité préparée (pour mesurer le lait jeté)
+  stool: boolean
+  urine: boolean
+  vitD: boolean
+  navel: boolean
+  tempC: number | null
+  notes: string
+  updatedAt: string
+  deleted?: boolean
+}
+
+export interface DoseStep {
+  fromDay: number
+  ml: number
+}
+
+export interface Settings {
+  babyName: string
+  birthDate: string // YYYY-MM-DD, '' si non renseignée
+  intervalMin: number
+  doseMode: 'age' | 'poids'
+  weightG: number | null
+  doseTable: DoseStep[]
+  updatedAt: string
+}
+
+// Repères indicatifs (lait infantile, par 24 h) — à valider avec le pédiatre, modifiables dans Réglages.
+export const DEFAULT_DOSE_TABLE: DoseStep[] = [
+  { fromDay: 0, ml: 60 },
+  { fromDay: 1, ml: 120 },
+  { fromDay: 2, ml: 180 },
+  { fromDay: 3, ml: 240 },
+  { fromDay: 4, ml: 300 },
+  { fromDay: 5, ml: 360 },
+  { fromDay: 6, ml: 420 },
+  { fromDay: 7, ml: 540 },
+  { fromDay: 30, ml: 720 },
+  { fromDay: 60, ml: 750 },
+  { fromDay: 90, ml: 900 },
+  { fromDay: 120, ml: 840 },
+  { fromDay: 150, ml: 960 },
+]
+
+export const DEFAULT_SETTINGS: Settings = {
+  babyName: '',
+  birthDate: '',
+  intervalMin: 180,
+  doseMode: 'age',
+  weightG: null,
+  doseTable: DEFAULT_DOSE_TABLE,
+  updatedAt: '1970-01-01T00:00:00.000Z',
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+export const dayKey = (d: Date | string): string => {
+  const x = typeof d === 'string' ? new Date(d) : d
+  return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`
+}
+export const monthKey = (d: Date | string): string => dayKey(d).slice(0, 7)
+export const hhmm = (d: Date | string): string => {
+  const x = typeof d === 'string' ? new Date(d) : d
+  return `${pad(x.getHours())}:${pad(x.getMinutes())}`
+}
+export const fmtDuration = (min: number): string => {
+  const m = Math.max(0, Math.round(min))
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${pad(m % 60)}`
+}
+export const dayStart = (key: string): Date => {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+export const addDays = (key: string, n: number): string => {
+  const d = dayStart(key)
+  d.setDate(d.getDate() + n)
+  return dayKey(d)
+}
+
+export const ageDays = (birthDate: string, at: Date): number | null => {
+  if (!birthDate) return null
+  const diff = dayStart(dayKey(at)).getTime() - dayStart(birthDate).getTime()
+  return Math.round(diff / 86400000)
+}
+
+export const fmtAge = (days: number | null): string => {
+  if (days == null || days < 0) return ''
+  if (days < 31) return `${days} j`
+  const months = Math.floor(days / 30.44)
+  const rest = Math.round(days - months * 30.44)
+  return rest > 0 ? `${months} mois ${rest} j` : `${months} mois`
+}
+
+/** Dose quotidienne recommandée (ml / 24 h) à une date donnée, ou null si non calculable. */
+export const recommendedMl = (s: Settings, at: Date): number | null => {
+  if (s.doseMode === 'poids') {
+    // Règle d'Appert : poids (g) / 10 + 250 ml
+    return s.weightG ? Math.round((s.weightG / 10 + 250) / 10) * 10 : null
+  }
+  const age = ageDays(s.birthDate, at)
+  if (age == null || age < 0) return null
+  const steps = [...s.doseTable].sort((a, b) => a.fromDay - b.fromDay)
+  let ml: number | null = null
+  for (const st of steps) if (st.fromDay <= age) ml = st.ml
+  return ml
+}
+
+export const liveFeeds = (feeds: Record<string, Feed>): Feed[] =>
+  Object.values(feeds)
+    .filter((f) => !f.deleted)
+    .sort((a, b) => a.ts.localeCompare(b.ts))
+
+export interface Row extends Feed {
+  no: number
+  lapsMin: number | null // temps réel écoulé depuis le biberon précédent
+  cumulMl: number // cumul de la journée
+  nextAt: Date // heure + intervalle
+}
+
+/** Lignes d'une journée avec N°, laps et cumul. `sorted` = tous les biberons triés par heure. */
+export const rowsForDay = (sorted: Feed[], key: string, intervalMin: number): Row[] => {
+  const out: Row[] = []
+  let cumul = 0
+  let no = 0
+  sorted.forEach((f, i) => {
+    if (dayKey(f.ts) !== key) return
+    const prev = sorted[i - 1]
+    cumul += f.bottleMl
+    no += 1
+    const t = new Date(f.ts).getTime()
+    out.push({
+      ...f,
+      no,
+      lapsMin: prev ? Math.round((t - new Date(prev.ts).getTime()) / 60000) : null,
+      cumulMl: cumul,
+      nextAt: new Date(t + intervalMin * 60000),
+    })
+  })
+  return out
+}
+
+export const dayTotals = (sorted: Feed[]): Map<string, { ml: number; count: number; breastMin: number }> => {
+  const m = new Map<string, { ml: number; count: number; breastMin: number }>()
+  for (const f of sorted) {
+    const k = dayKey(f.ts)
+    const e = m.get(k) ?? { ml: 0, count: 0, breastMin: 0 }
+    e.ml += f.bottleMl
+    e.breastMin += f.breastMin
+    e.count += 1
+    m.set(k, e)
+  }
+  return m
+}
+
+export const nextFeedAt = (sorted: Feed[], intervalMin: number): Date | null => {
+  const last = sorted[sorted.length - 1]
+  return last ? new Date(new Date(last.ts).getTime() + intervalMin * 60000) : null
+}
+
+const roundUp5 = (n: number) => Math.ceil(n / 5) * 5
+
+export interface Prediction {
+  prepareMl: number // quantité conseillée à préparer
+  expectedMl: number // quantité probablement bue
+  basis: 'historique' | 'dose' | 'aucune'
+  samples: number
+}
+
+/**
+ * Prédit la quantité du prochain biberon.
+ * Moyenne pondérée des biberons des 10 derniers jours : plus de poids aux jours récents
+ * (demi-vie 3 j) et aux biberons pris à une heure proche de celle visée (σ = 2 h).
+ * On conseille de préparer le 80e centile pondéré, arrondi aux 5 ml supérieurs.
+ */
+export const predictNext = (sorted: Feed[], settings: Settings, at: Date): Prediction => {
+  const bottles = sorted.filter((f) => f.bottleMl > 0)
+  const now = at.getTime()
+  const targetH = at.getHours() + at.getMinutes() / 60
+  const pts: { ml: number; w: number }[] = []
+  for (const f of bottles) {
+    const t = new Date(f.ts)
+    const ageD = (now - t.getTime()) / 86400000
+    if (ageD < 0 || ageD > 10) continue
+    const h = t.getHours() + t.getMinutes() / 60
+    let dh = Math.abs(h - targetH)
+    if (dh > 12) dh = 24 - dh
+    const w = Math.pow(0.5, ageD / 3) * (0.25 + Math.exp(-(dh * dh) / 8))
+    pts.push({ ml: f.bottleMl, w })
+  }
+  if (pts.length >= 5) {
+    const W = pts.reduce((s, p) => s + p.w, 0)
+    const mean = pts.reduce((s, p) => s + p.ml * p.w, 0) / W
+    const asc = [...pts].sort((a, b) => a.ml - b.ml)
+    let acc = 0
+    let q80 = asc[asc.length - 1].ml
+    for (const p of asc) {
+      acc += p.w
+      if (acc / W >= 0.8) {
+        q80 = p.ml
+        break
+      }
+    }
+    return {
+      prepareMl: Math.min(300, roundUp5(q80)),
+      expectedMl: Math.round(mean / 5) * 5,
+      basis: 'historique',
+      samples: pts.length,
+    }
+  }
+  const dose = recommendedMl(settings, at)
+  if (dose) {
+    const perDay = Math.max(1, Math.round(1440 / settings.intervalMin))
+    const ml = Math.min(300, roundUp5(dose / perDay))
+    return { prepareMl: ml, expectedMl: ml, basis: 'dose', samples: pts.length }
+  }
+  return { prepareMl: 0, expectedMl: 0, basis: 'aucune', samples: pts.length }
+}
+
+/** Lait jeté (préparé − bu) sur les biberons où la quantité préparée est renseignée. */
+export const wasteMl = (feeds: Feed[]): { wasted: number; prepared: number; tracked: number } => {
+  let wasted = 0
+  let prepared = 0
+  let tracked = 0
+  for (const f of feeds) {
+    if (f.preparedMl == null || f.preparedMl <= 0) continue
+    tracked += 1
+    prepared += f.preparedMl
+    wasted += Math.max(0, f.preparedMl - f.bottleMl)
+  }
+  return { wasted, prepared, tracked }
+}
+
+/** Fusion par identifiant : la version la plus récente (updatedAt) gagne. */
+export const mergeFeeds = (
+  a: Record<string, Feed>,
+  b: Feed[],
+): { merged: Record<string, Feed>; changed: boolean } => {
+  const merged = { ...a }
+  let changed = false
+  for (const f of b) {
+    const cur = merged[f.id]
+    if (!cur || f.updatedAt > cur.updatedAt) {
+      merged[f.id] = f
+      changed = true
+    }
+  }
+  return { merged, changed }
+}
+
+export const newId = (): string =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`

@@ -1,0 +1,202 @@
+import { useSyncExternalStore } from 'react'
+import { checkRepo, getJson, GhError, listData, Profile, putJson } from './github'
+import { DEFAULT_SETTINGS, Feed, mergeFeeds, monthKey, newId, Settings } from './model'
+
+export interface SyncState {
+  status: 'idle' | 'busy' | 'offline' | 'error'
+  lastAt: string | null
+  error: string | null
+}
+
+export interface State {
+  profile: Profile | null
+  settings: Settings
+  feeds: Record<string, Feed>
+  dirty: string[] // fichiers à pousser : 'YYYY-MM.json' ou 'settings.json'
+  shas: Record<string, string> // dernier sha vu par fichier distant
+  sync: SyncState
+}
+
+const KEY = 'alibaby.v1'
+
+const load = (): State => {
+  const base: State = {
+    profile: null,
+    settings: DEFAULT_SETTINGS,
+    feeds: {},
+    dirty: [],
+    shas: {},
+    sync: { status: 'idle', lastAt: null, error: null },
+  }
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return base
+    const s = JSON.parse(raw)
+    return { ...base, ...s, settings: { ...DEFAULT_SETTINGS, ...s.settings }, sync: { ...base.sync, lastAt: s.sync?.lastAt ?? null } }
+  } catch {
+    return base
+  }
+}
+
+let state = load()
+const listeners = new Set<() => void>()
+
+const set = (patch: Partial<State>) => {
+  state = { ...state, ...patch }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    /* quota */
+  }
+  listeners.forEach((l) => l())
+}
+
+export const getState = () => state
+export const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+export const useStore = (): State => useSyncExternalStore(subscribe, getState)
+
+const markDirty = (file: string) => (state.dirty.includes(file) ? state.dirty : [...state.dirty, file])
+const fileOf = (f: Feed) => `${monthKey(f.ts)}.json`
+
+// ---------- Actions ----------
+
+export const login = async (p: Profile): Promise<void> => {
+  if (p.token) await checkRepo(p)
+  set({ profile: p, shas: {} })
+  await syncNow()
+}
+
+export const logout = () => set({ profile: null })
+
+export const blankFeed = (at: Date): Feed => ({
+  id: newId(),
+  ts: at.toISOString(),
+  author: state.profile?.name ?? '',
+  breastMin: 0,
+  bottleMl: 0,
+  preparedMl: null,
+  stool: false,
+  urine: false,
+  vitD: false,
+  navel: false,
+  tempC: null,
+  notes: '',
+  updatedAt: at.toISOString(),
+})
+
+export const saveFeed = (f: Feed) => {
+  const prev = state.feeds[f.id]
+  const next: Feed = { ...f, author: prev?.author || f.author || state.profile?.name || '', updatedAt: new Date().toISOString() }
+  let dirty = markDirty(fileOf(next))
+  if (prev && fileOf(prev) !== fileOf(next) && !dirty.includes(fileOf(prev))) dirty = [...dirty, fileOf(prev)]
+  set({ feeds: { ...state.feeds, [next.id]: next }, dirty })
+  void syncNow()
+}
+
+export const deleteFeed = (id: string) => {
+  const f = state.feeds[id]
+  if (f) saveFeed({ ...f, deleted: true })
+}
+
+export const saveSettings = (patch: Partial<Settings>) => {
+  set({
+    settings: { ...state.settings, ...patch, updatedAt: new Date().toISOString() },
+    dirty: markDirty('settings.json'),
+  })
+  void syncNow()
+}
+
+// ---------- Synchronisation ----------
+
+let running: Promise<void> | null = null
+let again = false
+
+export const syncNow = (): Promise<void> => {
+  if (!state.profile?.token) return Promise.resolve()
+  if (running) {
+    again = true
+    return running
+  }
+  running = (async () => {
+    do {
+      again = false
+      await syncOnce()
+    } while (again)
+  })().finally(() => {
+    running = null
+  })
+  return running
+}
+
+const feedsOfFile = (file: string): Feed[] =>
+  Object.values(state.feeds)
+    .filter((f) => fileOf(f) === file)
+    .sort((a, b) => a.ts.localeCompare(b.ts) || a.id.localeCompare(b.id))
+
+const syncFile = async (p: Profile, file: string, attempt = 0): Promise<void> => {
+  const remote = await getJson<Feed[] | Settings>(p, file)
+  let sha = remote?.sha
+  if (file === 'settings.json') {
+    const r = remote?.data as Settings | undefined
+    if (r && r.updatedAt > state.settings.updatedAt) set({ settings: { ...DEFAULT_SETTINGS, ...r } })
+    const sent = state.settings
+    if (!r || sent.updatedAt > r.updatedAt) sha = await putOrRetry(p, file, sent, sha, attempt)
+    if (state.settings.updatedAt === sent.updatedAt) set({ dirty: state.dirty.filter((d) => d !== file) })
+  } else {
+    const remoteFeeds = (remote?.data as Feed[] | undefined) ?? []
+    const { merged, changed } = mergeFeeds(state.feeds, remoteFeeds)
+    if (changed) set({ feeds: merged })
+    const mine = feedsOfFile(file)
+    const sent = JSON.stringify(mine)
+    const remoteById = new Map(remoteFeeds.map((f) => [f.id, f.updatedAt]))
+    const differs =
+      mine.length !== remoteFeeds.length || mine.some((f) => remoteById.get(f.id) !== f.updatedAt)
+    if (differs && mine.length > 0) sha = await putOrRetry(p, file, mine, sha, attempt)
+    if (JSON.stringify(feedsOfFile(file)) === sent) set({ dirty: state.dirty.filter((d) => d !== file) })
+  }
+  if (sha) set({ shas: { ...state.shas, [file]: sha } })
+}
+
+const putOrRetry = async (
+  p: Profile,
+  file: string,
+  data: unknown,
+  sha: string | undefined,
+  attempt: number,
+): Promise<string | undefined> => {
+  try {
+    return await putJson(p, file, data, sha)
+  } catch (e) {
+    // Écriture concurrente (l'autre téléphone) : on relit, on refusionne, on réessaie.
+    if (e instanceof GhError && (e.status === 409 || e.status === 422) && attempt < 3) {
+      await syncFile(p, file, attempt + 1)
+      return state.shas[file]
+    }
+    throw e
+  }
+}
+
+const syncOnce = async (): Promise<void> => {
+  const p = state.profile
+  if (!p) return
+  set({ sync: { ...state.sync, status: 'busy', error: null } })
+  try {
+    const remote = await listData(p)
+    const todo = new Set<string>(state.dirty)
+    for (const [name, sha] of Object.entries(remote)) if (state.shas[name] !== sha) todo.add(name)
+    for (const file of todo) await syncFile(p, file)
+    set({ sync: { status: 'idle', lastAt: new Date().toISOString(), error: null } })
+  } catch (e) {
+    const offline = !(e instanceof GhError)
+    set({
+      sync: {
+        ...state.sync,
+        status: offline ? 'offline' : 'error',
+        error: offline ? 'Hors ligne — les saisies seront envoyées au retour du réseau.' : (e as Error).message,
+      },
+    })
+  }
+}

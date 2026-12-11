@@ -1,0 +1,128 @@
+import { ageDays, dayKey, Feed, fmtAge, fmtDuration, hhmm, predictNext, recommendedMl, Row, rowsForDay } from '../model'
+import { State } from '../store'
+import { DayChart } from './Charts'
+
+export function FeedList({ rows, onEdit }: { rows: Row[]; onEdit: (f: Feed) => void }) {
+  return (
+    <div className="feeds">
+      {[...rows].reverse().map((r) => {
+        const meta = [
+          r.lapsMin != null ? `laps ${fmtDuration(r.lapsMin)}` : null,
+          r.breastMin ? `sein ${r.breastMin} min` : null,
+          r.tempC != null ? `${String(r.tempC).replace('.', ',')} °C` : null,
+          r.author || null,
+        ].filter(Boolean)
+        const tags = [r.urine && 'Urine', r.stool && 'Selle', r.vitD && 'Vit. D', r.navel && 'Nombril', r.notes && 'Note'].filter(Boolean)
+        return (
+          <button key={r.id} className="feed" onClick={() => onEdit(r)}>
+            <span className="no num">{r.no}</span>
+            <span className="time num">{hhmm(r.ts)}</span>
+            <span className="grow">
+              <div className="meta">{meta.join(' · ')}</div>
+              {tags.length > 0 && <div className="tags">{tags.map((t) => <span key={t as string} className="tag">{t}</span>)}</div>}
+            </span>
+            <span className="qty num">
+              {r.bottleMl ? `${r.bottleMl} ml` : '—'}
+              <small>cumul {r.cumulMl}</small>
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function SyncChip({ s }: { s: State }) {
+  const local = !s.profile?.token
+  const st = s.sync.status
+  const cls = local ? 'off' : st === 'busy' ? 'busy' : st === 'offline' ? 'off' : st === 'error' ? 'err' : ''
+  const label = local ? 'Local' : st === 'busy' ? 'Synchro…' : st === 'offline' ? 'Hors ligne' : st === 'error' ? 'Erreur synchro' : 'Synchro'
+  return (
+    <span className="chip" title={s.sync.error ?? ''}>
+      <span className={`dot ${cls}`} />
+      {label} · {s.profile?.name}
+    </span>
+  )
+}
+
+export function Home({ s, sorted, now, onNew, onEdit, goSettings }: { s: State; sorted: Feed[]; now: Date; onNew: () => void; onEdit: (f: Feed) => void; goSettings: () => void }) {
+  const today = dayKey(now)
+  const rows = rowsForDay(sorted, today, s.settings.intervalMin)
+  const total = rows.length ? rows[rows.length - 1].cumulMl : 0
+  const reco = recommendedMl(s.settings, now)
+  const last = sorted[sorted.length - 1]
+  const nextAt = last ? new Date(new Date(last.ts).getTime() + s.settings.intervalMin * 60000) : null
+  const diffMin = nextAt ? Math.round((nextAt.getTime() - now.getTime()) / 60000) : 0
+  const pred = predictNext(sorted, s.settings, nextAt && nextAt > now ? nextAt : now)
+  const age = ageDays(s.settings.birthDate, now)
+  const vitD = rows.some((r) => r.vitD)
+  const dateLabel = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+  return (
+    <div className="page">
+      <div className="topbar">
+        <div>
+          <h1>{s.settings.babyName || 'Ali-Baby'}</h1>
+          <div className="sub">{[fmtAge(age), dateLabel].filter(Boolean).join(' · ')}</div>
+        </div>
+        <SyncChip s={s} />
+      </div>
+
+      <div className="grid2">
+        <div className="card">
+          <h2>Prochain biberon</h2>
+          {nextAt ? (
+            <>
+              <div className="big num">{hhmm(nextAt)}</div>
+              <div className={`muted${diffMin < 0 ? ' late' : ''}`}>
+                {diffMin >= 0 ? `dans ${fmtDuration(diffMin)}` : `en retard de ${fmtDuration(-diffMin)}`}
+              </div>
+            </>
+          ) : (
+            <div className="muted">Après le premier biberon enregistré</div>
+          )}
+          {pred.prepareMl > 0 && (
+            <div className="muted" style={{ marginTop: 8 }}>
+              À préparer : <b style={{ color: 'var(--text)' }}>{pred.prepareMl} ml</b>
+            </div>
+          )}
+        </div>
+        <div className="card">
+          <h2>Aujourd’hui</h2>
+          <div className="big num">
+            {total} <small>{reco ? `/ ${reco} ml` : 'ml'}</small>
+          </div>
+          {reco ? (
+            <>
+              <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={reco} aria-valuenow={total}>
+                <i style={{ width: `${Math.min(100, (total / reco) * 100)}%` }} />
+              </div>
+              <div className="muted">
+                {Math.round((total / reco) * 100)} % de la dose · {rows.length} biberon{rows.length > 1 ? 's' : ''}
+              </div>
+            </>
+          ) : (
+            <button className="btn ghost" style={{ padding: '8px 0', textAlign: 'left' }} onClick={goSettings}>
+              Renseigner la date de naissance pour la dose
+            </button>
+          )}
+        </div>
+      </div>
+
+      <button className="cta" onClick={onNew}>🍼 Biberon maintenant</button>
+
+      <div className="card">
+        <h2>Consommation du jour</h2>
+        <DayChart rows={rows} target={reco} nowH={now.getHours() + now.getMinutes() / 60} />
+      </div>
+
+      <div className="card">
+        <div className="row between">
+          <h2>Biberons du jour</h2>
+          <span className="tag" style={{ marginBottom: 8 }}>{vitD ? 'Vit. D donnée ✓' : 'Vit. D à donner'}</span>
+        </div>
+        {rows.length ? <FeedList rows={rows} onEdit={onEdit} /> : <div className="muted">Rien pour l’instant aujourd’hui.</div>}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,92 @@
+import { App as CapApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
+import { useEffect, useMemo, useState } from 'react'
+import { scheduleAlarm } from './alarm'
+import { FeedSheet } from './components/FeedSheet'
+import { Home } from './components/Home'
+import { Journal } from './components/Journal'
+import { Login } from './components/Login'
+import { SettingsPage } from './components/SettingsPage'
+import { Stats } from './components/Stats'
+import { Feed, liveFeeds, nextFeedAt, predictNext } from './model'
+import { blankFeed, syncNow, useStore } from './store'
+
+type Tab = 'home' | 'journal' | 'stats' | 'settings'
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'home', label: 'Accueil', icon: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
+  { id: 'journal', label: 'Journal', icon: 'M4 5h16M4 12h16M4 19h16' },
+  { id: 'stats', label: 'Stats', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
+  { id: 'settings', label: 'Réglages', icon: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2' },
+]
+
+export default function App() {
+  const s = useStore()
+  const [tab, setTab] = useState<Tab>('home')
+  const [now, setNow] = useState(() => new Date())
+  const [sheet, setSheet] = useState<{ feed: Feed; isNew: boolean } | null>(null)
+  const sorted = useMemo(() => liveFeeds(s.feeds), [s.feeds])
+  const logged = !!s.profile
+
+  // Horloge de l'écran + synchro périodique et au retour au premier plan.
+  useEffect(() => {
+    if (!logged) return
+    const tick = setInterval(() => setNow(new Date()), 20000)
+    const poll = setInterval(() => void syncNow(), 60000)
+    const wake = () => {
+      if (document.visibilityState === 'visible') {
+        setNow(new Date())
+        void syncNow()
+      }
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    const sub = Capacitor.isNativePlatform() ? CapApp.addListener('resume', wake) : null
+    void syncNow()
+    return () => {
+      clearInterval(tick)
+      clearInterval(poll)
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
+      void sub?.then((h) => h.remove())
+    }
+  }, [logged])
+
+  // Alarme : reprogrammée dès que le dernier biberon ou l'intervalle change (y compris via la synchro).
+  const nextTs = nextFeedAt(sorted, s.settings.intervalMin)?.getTime() ?? null
+  useEffect(() => {
+    if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.settings.babyName)
+  }, [logged, nextTs, s.settings.babyName])
+
+  if (!s.profile) return <Login />
+
+  const openNew = () => {
+    const at = new Date()
+    const pred = predictNext(sorted, s.settings, at)
+    setNow(at)
+    setSheet({ feed: { ...blankFeed(at), preparedMl: pred.prepareMl || null }, isNew: true })
+  }
+  const openEdit = (f: Feed) => setSheet({ feed: s.feeds[f.id] ?? f, isNew: false })
+  const lapsFor = (f: Feed): number | null => {
+    const before = sorted.filter((x) => x.id !== f.id && x.ts < f.ts)
+    const prev = before[before.length - 1]
+    return prev ? Math.round((new Date(f.ts).getTime() - new Date(prev.ts).getTime()) / 60000) : null
+  }
+
+  return (
+    <div className="app">
+      {tab === 'home' && <Home s={s} sorted={sorted} now={now} onNew={openNew} onEdit={openEdit} goSettings={() => setTab('settings')} />}
+      {tab === 'journal' && <Journal s={s} sorted={sorted} onEdit={openEdit} />}
+      {tab === 'stats' && <Stats s={s} sorted={sorted} now={now} />}
+      {tab === 'settings' && <SettingsPage s={s} />}
+      <nav className="nav">
+        {TABS.map((t) => (
+          <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={t.icon} /></svg>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {sheet && <FeedSheet key={sheet.feed.id} initial={sheet.feed} isNew={sheet.isNew} lapsMin={lapsFor(sheet.feed)} onClose={() => setSheet(null)} />}
+    </div>
+  )
+}

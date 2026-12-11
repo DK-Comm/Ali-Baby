@@ -1,0 +1,47 @@
+# Ali-Baby
+
+Application Android de suivi des biberons d'un nouveau-né, partagée entre les deux parents.
+
+## Ce que fait l'appli
+
+- **Un bouton « Biberon maintenant »** horodate la prise ; l'heure ne se saisit pas à la main (correction possible en cas d'oubli).
+- **Quantité bue** : curseur vertical dans un biberon, 0 à 300 ml par pas de 5 ml.
+- **Temps sein** : molette façon réglage d'alarme.
+- **Cases** urine, selle, vitamine D, nombril ; **température** si relevée ; **observations** au clavier ou dictées.
+- **Calculs automatiques** : laps réel depuis le biberon précédent, cumul du jour, prochain biberon (heure + intervalle réglable, 3 h par défaut).
+- **Dose quotidienne recommandée** recalculée selon l'âge (date de naissance) ou le poids ; paliers modifiables.
+- **Alarme** du prochain biberon, annulée et reprogrammée à chaque nouvelle saisie.
+- **Graphiques** : cumul du jour sur l'accueil ; par jour, semaine, mois, tout ; profil horaire.
+- **Prévision** de la quantité à préparer et suivi du lait jeté (préparé − bu).
+- **Journal** complet avec la colonne « Saisi par », export **.xlsx**.
+
+## Partage des données
+
+Les données sont des fichiers JSON (`data/AAAA-MM.json`, `data/settings.json`) dans un **dépôt GitHub privé**, distinct de celui-ci. L'appli refuse un dépôt public.
+
+1. Créer un dépôt privé, par exemple `ali-baby-data`.
+2. Chaque parent crée un jeton *fine-grained* limité à ce dépôt, permission **Contents : Read and write**.
+3. Dans l'appli : prénom, `propriétaire/dépôt`, jeton.
+
+Les saisies hors ligne sont conservées sur le téléphone puis fusionnées au retour du réseau.
+
+## Obtenir l'APK
+
+Chaque `push` lance le workflow **APK Android**, qui publie l'APK dans les *Releases* du dépôt.
+
+À faire une fois, pour que les mises à jour s'installent par-dessus l'ancienne version :
+
+```bash
+./scripts/setup-signing.sh
+```
+
+## Développement
+
+```bash
+npm install
+npm run dev      # appli dans le navigateur
+npm test         # tests des calculs
+npm run android  # build web + synchronisation du projet Android
+```
+
+Pile technique : React, Vite, TypeScript, Capacitor 8.
