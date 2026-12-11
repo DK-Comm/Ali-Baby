@@ -1,4 +1,4 @@
-import { ageDays, dayKey, Feed, fmtAge, fmtDuration, hhmm, predictNext, recommendedMl, Row, rowsForDay } from '../model'
+import { ageDays, bottlesOf, dayKey, Feed, fmtAge, fmtDuration, hhmm, isOpen, predictNext, recommendedMl, Row, rowsForDay } from '../model'
 import { State } from '../store'
 import { DayChart } from './Charts'
 
@@ -12,17 +12,24 @@ export function FeedList({ rows, onEdit }: { rows: Row[]; onEdit: (f: Feed) => v
           r.tempC != null ? `${String(r.tempC).replace('.', ',')} °C` : null,
           r.author || null,
         ].filter(Boolean)
-        const tags = [r.urine && 'Urine', r.stool && 'Selle', r.vitD && 'Vit. D', r.navel && 'Nombril', r.notes && 'Note'].filter(Boolean)
+        const open = isOpen(r)
+        const nb = bottlesOf(r).length
+        const tags = [nb > 1 && `${nb - 1} complément${nb > 2 ? 's' : ''}`, r.urine && 'Urine', r.stool && 'Selle', r.vitD && 'Vit. D', r.navel && 'Nombril', r.notes && 'Note'].filter(Boolean)
         return (
           <button key={r.id} className="feed" onClick={() => onEdit(r)}>
             <span className="no num">{r.no}</span>
             <span className="time num">{hhmm(r.ts)}</span>
             <span className="grow">
               <div className="meta">{meta.join(' · ')}</div>
-              {tags.length > 0 && <div className="tags">{tags.map((t) => <span key={t as string} className="tag">{t}</span>)}</div>}
+              {(tags.length > 0 || open) && (
+                <div className="tags">
+                  {open && <span className="tag live">en cours</span>}
+                  {tags.map((t) => <span key={t as string} className="tag">{t}</span>)}
+                </div>
+              )}
             </span>
             <span className="qty num">
-              {r.bottleMl ? `${r.bottleMl} ml` : '—'}
+              {open ? `${r.preparedMl} ml prép.` : r.bottleMl ? `${r.bottleMl} ml` : '—'}
               <small>cumul {r.cumulMl}</small>
             </span>
           </button>
@@ -45,7 +52,15 @@ export function SyncChip({ s }: { s: State }) {
   )
 }
 
-export function Home({ s, sorted, now, onNew, onEdit, goSettings }: { s: State; sorted: Feed[]; now: Date; onNew: () => void; onEdit: (f: Feed) => void; goSettings: () => void }) {
+interface HomeProps {
+  s: State
+  sorted: Feed[]
+  now: Date
+  onEdit: (f: Feed) => void
+  goSettings: () => void
+}
+
+export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const today = dayKey(now)
   const rows = rowsForDay(sorted, today, s.settings.intervalMin)
   const total = rows.length ? rows[rows.length - 1].cumulMl : 0
@@ -108,8 +123,6 @@ export function Home({ s, sorted, now, onNew, onEdit, goSettings }: { s: State; 
           )}
         </div>
       </div>
-
-      <button className="cta" onClick={onNew}>🍼 Biberon maintenant</button>
 
       <div className="card">
         <h2>Consommation du jour</h2>

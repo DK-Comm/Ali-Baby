@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
-import { dayKey, dayStart, Feed, fmtDuration, hhmm, rowsForDay } from '../model'
+import { bottlesOf, dayKey, dayStart, Feed, fmtDuration, hhmm, isOpen, rowsForDay } from '../model'
 import { State } from '../store'
 
 export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdit: (f: Feed) => void }) {
@@ -33,7 +33,7 @@ export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdi
             {days.length > 0 && (
               <thead>
                 <tr>
-                  <th>N°</th><th>Laps</th><th>Heure</th><th>Sein</th><th>Biberon</th><th>Cumul</th><th>Prochain</th>
+                  <th>N°</th><th>Laps</th><th>Heure</th><th>Sein</th><th>Préparé</th><th>Bu</th><th>Reste</th><th>Cumul</th><th>Prochain</th>
                   <th>Selle</th><th>Urine</th><th>Vit. D</th><th>Nombril</th><th>Temp.</th><th>Saisi par</th><th>Observations</th>
                 </tr>
               </thead>
@@ -44,7 +44,7 @@ export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdi
                 const total = rows[rows.length - 1].cumulMl
                 return [
                   <tr key={d} className="dayrow">
-                    <td colSpan={14}>
+                    <td colSpan={16}>
                       {dayStart(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · {total} ml
                     </td>
                   </tr>,
@@ -54,7 +54,9 @@ export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdi
                       <td>{r.lapsMin != null ? fmtDuration(r.lapsMin) : ''}</td>
                       <td><b>{hhmm(r.ts)}</b></td>
                       <td>{r.breastMin ? `${r.breastMin} min` : ''}</td>
-                      <td>{r.bottleMl ? `${r.bottleMl} ml` : ''}</td>
+                      <td>{r.preparedMl ? `${r.preparedMl} ml${bottlesOf(r).length > 1 ? ` (${bottlesOf(r).length} bib.)` : ''}` : ''}</td>
+                      <td>{isOpen(r) ? 'en cours' : r.bottleMl ? `${r.bottleMl} ml` : ''}</td>
+                      <td>{!isOpen(r) && r.preparedMl ? `${r.preparedMl - r.bottleMl} ml` : ''}</td>
                       <td>{r.cumulMl} ml</td>
                       <td>{hhmm(r.nextAt)}</td>
                       <td>{x(r.stool)}</td><td>{x(r.urine)}</td><td>{x(r.vitD)}</td><td>{x(r.navel)}</td>

@@ -8,8 +8,9 @@ import { Journal } from './components/Journal'
 import { Login } from './components/Login'
 import { SettingsPage } from './components/SettingsPage'
 import { Stats } from './components/Stats'
-import { Feed, liveFeeds, nextFeedAt, predictNext } from './model'
-import { blankFeed, syncNow, useStore } from './store'
+import { Feed, liveFeeds, nextFeedAt, withBottles } from './model'
+import { Dock } from './components/Dock'
+import { blankFeed, getState, saveFeed, syncNow, useStore } from './store'
 
 type Tab = 'home' | 'journal' | 'stats' | 'settings'
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -59,13 +60,15 @@ export default function App() {
 
   if (!s.profile) return <Login />
 
-  const openNew = () => {
+  // Horodatage : la session est enregistrée tout de suite (l'alarme part), le bu se note ensuite.
+  const start = (preparedMl: number) => {
     const at = new Date()
-    const pred = predictNext(sorted, s.settings, at)
     setNow(at)
-    setSheet({ feed: { ...blankFeed(at), preparedMl: pred.prepareMl || null }, isNew: true })
+    const feed = withBottles(blankFeed(at), preparedMl > 0 ? [{ preparedMl, drunkMl: null }] : [])
+    if (preparedMl > 0) saveFeed(feed)
+    else setSheet({ feed, isNew: true }) // tétée seule : on ouvre la saisie du temps sein
   }
-  const openEdit = (f: Feed) => setSheet({ feed: s.feeds[f.id] ?? f, isNew: false })
+  const openEdit = (f: Feed) => setSheet({ feed: getState().feeds[f.id] ?? f, isNew: false })
   const lapsFor = (f: Feed): number | null => {
     const before = sorted.filter((x) => x.id !== f.id && x.ts < f.ts)
     const prev = before[before.length - 1]
@@ -74,10 +77,11 @@ export default function App() {
 
   return (
     <div className="app">
-      {tab === 'home' && <Home s={s} sorted={sorted} now={now} onNew={openNew} onEdit={openEdit} goSettings={() => setTab('settings')} />}
+      {tab === 'home' && <Home s={s} sorted={sorted} now={now} onEdit={openEdit} goSettings={() => setTab('settings')} />}
       {tab === 'journal' && <Journal s={s} sorted={sorted} onEdit={openEdit} />}
       {tab === 'stats' && <Stats s={s} sorted={sorted} now={now} />}
       {tab === 'settings' && <SettingsPage s={s} />}
+      {tab === 'home' && !sheet && <Dock s={s} sorted={sorted} now={now} onStart={start} onDetails={openEdit} />}
       <nav className="nav">
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>

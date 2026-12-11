@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Feed, fmtDuration, hhmm } from '../model'
+import { Bottle, bottlesOf, EXTRA_ML, Feed, fmtDuration, hhmm, withBottles } from '../model'
 import { dictate } from '../speech'
 import { deleteFeed, saveFeed } from '../store'
 import { BottleSlider } from './BottleSlider'
@@ -18,18 +18,37 @@ const CHECKS: { key: 'urine' | 'stool' | 'vitD' | 'navel'; label: string }[] = [
   { key: 'navel', label: 'Nombril' },
 ]
 
-export function FeedSheet({ initial, isNew, lapsMin, onClose }: { initial: Feed; isNew: boolean; lapsMin: number | null; onClose: () => void }) {
+interface Props {
+  initial: Feed
+  isNew: boolean
+  lapsMin: number | null
+  onClose: () => void
+}
+
+export function FeedSheet({ initial, isNew, lapsMin, onClose }: Props) {
   const [f, setF] = useState<Feed>(initial)
+  const [bottles, setBottles] = useState<Bottle[]>(() => bottlesOf(initial))
+  const [sel, setSel] = useState(() => Math.max(0, bottles.length - 1))
   const [temp, setTemp] = useState(initial.tempC != null ? String(initial.tempC).replace('.', ',') : '')
   const [editTime, setEditTime] = useState(false)
   const [rec, setRec] = useState(false)
   const [err, setErr] = useState('')
   const up = (patch: Partial<Feed>) => setF((cur) => ({ ...cur, ...patch }))
+  const upBottle = (patch: Partial<Bottle>) => setBottles((bs) => bs.map((b, i) => (i === sel ? { ...b, ...patch } : b)))
 
-  const setMl = (ml: number) => up({ bottleMl: ml })
-  const stepPrepared = (delta: number) => {
-    const cur = f.preparedMl ?? f.bottleMl
-    up({ preparedMl: Math.min(300, Math.max(0, cur + delta)) })
+  const cur = bottles[sel]
+  const rest = cur ? cur.preparedMl - (cur.drunkMl ?? 0) : 0
+  const totalDrunk = bottles.reduce((a, b) => a + (b.drunkMl ?? 0), 0)
+  const totalRest = bottles.reduce((a, b) => a + (b.drunkMl == null ? 0 : b.preparedMl - b.drunkMl), 0)
+  const pending = bottles.some((b) => b.drunkMl == null)
+
+  const addBottle = () => {
+    setBottles((bs) => [...bs, { preparedMl: bs.length ? EXTRA_ML : 90, drunkMl: null }])
+    setSel(bottles.length)
+  }
+  const removeBottle = () => {
+    setBottles((bs) => bs.filter((_, i) => i !== sel))
+    setSel(Math.max(0, sel - 1))
   }
 
   const mic = async () => {
@@ -47,8 +66,8 @@ export function FeedSheet({ initial, isNew, lapsMin, onClose }: { initial: Feed;
 
   const save = () => {
     const t = parseFloat(temp.replace(',', '.'))
-    const prepared = f.preparedMl != null && f.preparedMl < f.bottleMl ? f.bottleMl : f.preparedMl
-    saveFeed({ ...f, tempC: Number.isFinite(t) ? Math.round(t * 10) / 10 : null, preparedMl: f.bottleMl > 0 ? prepared : null })
+    const kept = bottles.filter((b) => b.preparedMl > 0)
+    saveFeed(withBottles({ ...f, tempC: Number.isFinite(t) ? Math.round(t * 10) / 10 : null }, kept))
     onClose()
   }
 
@@ -81,29 +100,13 @@ export function FeedSheet({ initial, isNew, lapsMin, onClose }: { initial: Feed;
           </button>
         )}
 
-        <div className="card">
-          <h2>Quantité bue</h2>
-          <div className="bottle-wrap">
-            <BottleSlider value={f.bottleMl} onChange={setMl} />
-            <div className="bottle-val">
-              <b className="num">{f.bottleMl}</b>
-              <span className="muted">ml</span>
-              <div className="steps">
-                <button className="step" aria-label="Moins 5 ml" onClick={() => setMl(Math.max(0, f.bottleMl - 5))}>−</button>
-                <button className="step" aria-label="Plus 5 ml" onClick={() => setMl(Math.min(300, f.bottleMl + 5))}>+</button>
-              </div>
-            </div>
-          </div>
-          <div className="row between" style={{ marginTop: 14 }}>
-            <span className="muted">
-              Préparé : <b style={{ color: 'var(--text)' }}>{f.preparedMl != null ? `${f.preparedMl} ml` : 'non renseigné'}</b>
-              {f.preparedMl != null && f.preparedMl > f.bottleMl ? ` · jeté ${f.preparedMl - f.bottleMl} ml` : ''}
-            </span>
-            <span className="row" style={{ gap: 6 }}>
-              <button className="btn" aria-label="Préparé moins 5 ml" onClick={() => stepPrepared(-5)}>−</button>
-              <button className="btn" aria-label="Préparé plus 5 ml" onClick={() => stepPrepared(5)}>+</button>
-            </span>
-          </div>
+        <div className="checks">
+          {CHECKS.map((c) => (
+            <button key={c.key} role="checkbox" aria-checked={f[c.key]} className={`check${f[c.key] ? ' on' : ''}`} onClick={() => up({ [c.key]: !f[c.key] })}>
+              <span className="box">✓</span>
+              {c.label}
+            </button>
+          ))}
         </div>
 
         <div className="grid2">
@@ -118,21 +121,55 @@ export function FeedSheet({ initial, isNew, lapsMin, onClose }: { initial: Feed;
           </div>
         </div>
 
-        <div className="checks">
-          {CHECKS.map((c) => (
-            <button key={c.key} role="checkbox" aria-checked={f[c.key]} className={`check${f[c.key] ? ' on' : ''}`} onClick={() => up({ [c.key]: !f[c.key] })}>
-              <span className="box">✓</span>
-              {c.label}
-            </button>
-          ))}
-        </div>
-
         <div className="row">
           <textarea className="input grow" style={{ minHeight: 56 }} placeholder="Observations…" value={f.notes} onChange={(e) => up({ notes: e.target.value })} />
           <button className={`mic${rec ? ' rec' : ''}`} aria-label="Dicter une observation" onClick={mic} disabled={rec}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
           </button>
         </div>
+        <div className="card">
+          <div className="pills" role="tablist" aria-label="Biberons de la session">
+            {bottles.map((b, i) => (
+              <button key={i} role="tab" aria-selected={i === sel} className={`pill${i === sel ? ' on' : ''}`} onClick={() => setSel(i)}>
+                {i === 0 ? 'Biberon' : `Complément ${i}`}
+                <small>{b.drunkMl == null ? `${b.preparedMl} ml · à noter` : `${b.drunkMl} / ${b.preparedMl} ml`}</small>
+              </button>
+            ))}
+            <button className="pill add" onClick={addBottle}>{bottles.length ? '+ Complément' : '+ Biberon'}</button>
+          </div>
+
+          {cur ? (
+            <>
+              <div className="bottle-wrap">
+                <BottleSlider
+                  size="lg"
+                  prepared={cur.preparedMl}
+                  rest={rest}
+                  onPrepared={(ml) => upBottle({ preparedMl: ml, drunkMl: cur.drunkMl == null ? null : Math.max(0, ml - Math.min(rest, ml)) })}
+                  onRest={(ml) => upBottle({ drunkMl: cur.preparedMl - ml })}
+                />
+                <div className="readout">
+                  <div className="ro"><i className="knob a" /><span>Préparé</span><b className="num">{cur.preparedMl} ml</b></div>
+                  <div className="ro"><i className="knob b" /><span>Reste non bu</span><b className="num">{cur.drunkMl == null ? '—' : `${rest} ml`}</b></div>
+                  <div className="ro total"><span>Bu</span><b className="num">{cur.drunkMl == null ? 'à noter' : `${cur.drunkMl} ml`}</b></div>
+                  <button className="btn" onClick={() => upBottle({ drunkMl: cur.preparedMl })}>Tout bu</button>
+                  {(bottles.length > 1 || !isNew) && <button className="btn danger" onClick={removeBottle}>Retirer</button>}
+                </div>
+              </div>
+              <div className="muted" style={{ marginTop: 10 }}>
+                Fais glisser le rond bleu pour la quantité préparée, le rond foncé jusqu’au niveau qui reste dans le biberon.
+              </div>
+            </>
+          ) : (
+            <div className="muted" style={{ marginTop: 10 }}>Tétée sans biberon. Ajoute un biberon si besoin.</div>
+          )}
+          {bottles.length > 1 && (
+            <div className="note" style={{ marginTop: 10 }}>
+              Session : <b>{totalDrunk} ml bus</b> en {bottles.length} biberons · {totalRest} ml jetés{pending ? ' · un biberon reste à noter' : ''}
+            </div>
+          )}
+        </div>
+
         {err && <div className="note err">{err}</div>}
 
         <button className="cta" style={{ padding: 16 }} onClick={save}>Enregistrer</button>
@@ -140,7 +177,7 @@ export function FeedSheet({ initial, isNew, lapsMin, onClose }: { initial: Feed;
           <button
             className="btn danger"
             onClick={() => {
-              if (confirm('Supprimer ce biberon ?')) {
+              if (confirm('Supprimer cette session ?')) {
                 deleteFeed(f.id)
                 onClose()
               }

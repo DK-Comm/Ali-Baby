@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import * as XLSX from 'xlsx'
-import { dayKey, dayTotals, Feed, hhmm, recommendedMl, rowsForDay, Settings } from './model'
+import { bottlesOf, dayKey, dayTotals, Feed, hhmm, isOpen, recommendedMl, rowsForDay, Settings } from './model'
 
 const oui = (b: boolean) => (b ? 'Oui' : '')
 
@@ -17,8 +17,10 @@ export const buildWorkbook = (sorted: Feed[], settings: Settings): XLSX.WorkBook
         'Laps (min)': r.lapsMin ?? '',
         Heure: hhmm(r.ts),
         'Temps sein (min)': r.breastMin || '',
-        'Qté biberon (ml)': r.bottleMl || '',
         'Qté préparée (ml)': r.preparedMl ?? '',
+        'Qté bue (ml)': isOpen(r) ? 'en cours' : r.bottleMl || '',
+        'Reste non bu (ml)': !isOpen(r) && r.preparedMl ? r.preparedMl - r.bottleMl : '',
+        Compléments: Math.max(0, bottlesOf(r).length - 1) || '',
         'Qté lait cumulée (ml)': r.cumulMl,
         'Prochain biberon': hhmm(r.nextAt),
         Selle: oui(r.stool),
@@ -44,7 +46,7 @@ export const buildWorkbook = (sorted: Feed[], settings: Settings): XLSX.WorkBook
   })
   const wb = XLSX.utils.book_new()
   const ws1 = XLSX.utils.json_to_sheet(journal)
-  ws1['!cols'] = [12, 5, 10, 7, 14, 14, 15, 18, 15, 6, 6, 6, 8, 14, 40, 12].map((wch) => ({ wch }))
+  ws1['!cols'] = [12, 5, 10, 7, 14, 15, 12, 15, 12, 18, 15, 6, 6, 6, 8, 14, 40, 12].map((wch) => ({ wch }))
   XLSX.utils.book_append_sheet(wb, ws1, 'Journal')
   const ws2 = XLSX.utils.json_to_sheet(synth)
   ws2['!cols'] = [12, 9, 13, 20, 12, 16].map((wch) => ({ wch }))

@@ -1,12 +1,19 @@
 // Modèle de données et calculs purs (aucune dépendance navigateur).
 
+/** Un biberon d'une session : quantité préparée au départ, quantité réellement bue (null = pas encore notée). */
+export interface Bottle {
+  preparedMl: number
+  drunkMl: number | null
+}
+
 export interface Feed {
   id: string
   ts: string // ISO — début du biberon / de la tétée
   author: string
   breastMin: number
-  bottleMl: number // quantité bue
-  preparedMl: number | null // quantité préparée (pour mesurer le lait jeté)
+  bottles?: Bottle[] // biberon principal + compléments éventuels de la même session
+  bottleMl: number // total bu sur la session (dérivé de bottles)
+  preparedMl: number | null // total préparé sur la session (dérivé de bottles)
   stool: boolean
   urine: boolean
   vitD: boolean
@@ -112,6 +119,24 @@ export const recommendedMl = (s: Settings, at: Date): number | null => {
   return ml
 }
 
+/** Quantité proposée par défaut pour un complément. */
+export const EXTRA_ML = 30
+
+export const bottlesOf = (f: Feed): Bottle[] =>
+  f.bottles ??
+  (f.bottleMl > 0 || f.preparedMl ? [{ preparedMl: f.preparedMl ?? f.bottleMl, drunkMl: f.bottleMl }] : [])
+
+/** Session en cours : au moins un biberon dont la quantité bue n'est pas encore notée. */
+export const isOpen = (f: Feed): boolean => bottlesOf(f).some((b) => b.drunkMl == null)
+
+/** Recalcule les totaux de la session à partir de ses biberons. */
+export const withBottles = (f: Feed, bottles: Bottle[]): Feed => ({
+  ...f,
+  bottles,
+  bottleMl: bottles.reduce((a, b) => a + (b.drunkMl ?? 0), 0),
+  preparedMl: bottles.length ? bottles.reduce((a, b) => a + b.preparedMl, 0) : null,
+})
+
 export const liveFeeds = (feeds: Record<string, Feed>): Feed[] =>
   Object.values(feeds)
     .filter((f) => !f.deleted)
@@ -180,7 +205,7 @@ export interface Prediction {
  * On conseille de préparer le 80e centile pondéré, arrondi aux 5 ml supérieurs.
  */
 export const predictNext = (sorted: Feed[], settings: Settings, at: Date): Prediction => {
-  const bottles = sorted.filter((f) => f.bottleMl > 0)
+  const bottles = sorted.filter((f) => f.bottleMl > 0 && !isOpen(f))
   const now = at.getTime()
   const targetH = at.getHours() + at.getMinutes() / 60
   const pts: { ml: number; w: number }[] = []
@@ -229,7 +254,7 @@ export const wasteMl = (feeds: Feed[]): { wasted: number; prepared: number; trac
   let prepared = 0
   let tracked = 0
   for (const f of feeds) {
-    if (f.preparedMl == null || f.preparedMl <= 0) continue
+    if (f.preparedMl == null || f.preparedMl <= 0 || isOpen(f)) continue
     tracked += 1
     prepared += f.preparedMl
     wasted += Math.max(0, f.preparedMl - f.bottleMl)

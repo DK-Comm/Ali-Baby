@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_SETTINGS, Feed, mergeFeeds, nextFeedAt, predictNext, recommendedMl, rowsForDay, wasteMl,
+  DEFAULT_SETTINGS, Feed, isOpen, mergeFeeds, nextFeedAt, withBottles, predictNext, recommendedMl, rowsForDay, wasteMl,
 } from './model'
 
 const feed = (ts: string, ml: number, extra: Partial<Feed> = {}): Feed => ({
@@ -71,5 +71,21 @@ describe('gaspillage et fusion', () => {
     const b = { ...a, bottleMl: 90, updatedAt: '2026-02-01T00:00:00.000Z' }
     expect(mergeFeeds({ [a.id]: a }, [b]).merged[a.id].bottleMl).toBe(90)
     expect(mergeFeeds({ [b.id]: b }, [a]).changed).toBe(false)
+  })
+})
+
+describe('session à plusieurs biberons', () => {
+  const f = withBottles(feed('2026-12-01T03:00', 0), [
+    { preparedMl: 90, drunkMl: 90 },
+    { preparedMl: 30, drunkMl: 20 },
+  ])
+  it('additionne bu et préparé', () => {
+    expect([f.bottleMl, f.preparedMl]).toEqual([110, 120])
+    expect(wasteMl([f]).wasted).toBe(10)
+  })
+  it('une session en cours ne compte ni dans le gaspillage ni dans la prévision', () => {
+    const open = withBottles(feed('2026-12-01T06:00', 0), [{ preparedMl: 90, drunkMl: null }])
+    expect(isOpen(open)).toBe(true)
+    expect(wasteMl([open]).tracked).toBe(0)
   })
 })
