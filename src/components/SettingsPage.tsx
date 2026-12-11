@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
-import { logout, saveSettings, setLeadMin, setReminders, State, syncNow } from '../store'
+import { logout, saveSettings, setReminders, State, syncNow } from '../store'
 
 export function SettingsPage({ s }: { s: State }) {
   const st = s.settings
@@ -48,25 +48,28 @@ export function SettingsPage({ s }: { s: State }) {
           <input className="input num" type="number" inputMode="numeric" min={30} max={480} step={5} value={st.intervalMin} onChange={(e) => saveSettings({ intervalMin: Math.min(480, Math.max(30, num(e.target.value))) })} />
         </label>
         <div className="muted">Sert au calcul du prochain biberon et de l’alarme.</div>
-        <div className="row between">
-          <span>
-            <b>Avance de l’alarme : {s.leadMin} min</b>
-            <div className="muted">Temps de préparation. Propre à ce téléphone, mémorisé d’une fois sur l’autre.</div>
-          </span>
-          <span className="row" style={{ gap: 6 }}>
-            <button className="step sm" aria-label="Avance moins 5 minutes" disabled={s.leadMin <= 0} onClick={() => setLeadMin(s.leadMin - 5)}>−</button>
-            <button className="step sm" aria-label="Avance plus 5 minutes" disabled={s.leadMin >= 60} onClick={() => setLeadMin(s.leadMin + 5)}>+</button>
-          </span>
-        </div>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2>Rappels avant le biberon</h2>
-        <button role="checkbox" aria-checked={s.reminders} className={`check${s.reminders ? ' on' : ''}`} onClick={() => setReminders(!s.reminders)}>
-          <span className="box">✓</span>
-          4 notifications : 15, 10, 5 min avant, puis à l’heure
-        </button>
-        <div className="muted">Réglage propre à ce téléphone. L’alarme de préparation ({s.leadMin} min avant) sonne dans tous les cas.</div>
+        {s.reminders.length === 0 && <div className="muted">Aucun rappel : pas de notification.</div>}
+        {s.reminders.map((m, i) => {
+          const change = (v: number) => setReminders(s.reminders.map((x, j) => (j === i ? v : x)))
+          return (
+            <div key={m} className="row between reminder">
+              <span><b>{m ? `${m} min avant` : 'À l’heure du biberon'}</b></span>
+              <span className="row" style={{ gap: 6 }}>
+                <button className="step sm" aria-label={`Rappel ${m} min : 5 minutes de moins`} disabled={m <= 0} onClick={() => change(m - 5)}>−</button>
+                <button className="step sm" aria-label={`Rappel ${m} min : 5 minutes de plus`} disabled={m >= 120} onClick={() => change(m + 5)}>+</button>
+                <button className="step sm" aria-label={`Supprimer le rappel ${m} min`} onClick={() => setReminders(s.reminders.filter((_, j) => j !== i))}>×</button>
+              </span>
+            </div>
+          )
+        })}
+        {s.reminders.length < 6 && (
+          <button className="btn" onClick={() => setReminders([...s.reminders, (s.reminders.length ? Math.max(...s.reminders) : 0) + 5])}>+ Ajouter un rappel</button>
+        )}
+        <div className="muted">Une notification par rappel. Propres à ce téléphone et mémorisés : chaque parent règle les siens.</div>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

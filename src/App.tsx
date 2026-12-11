@@ -56,8 +56,8 @@ export default function App() {
   // Alarme : reprogrammée dès que le dernier biberon ou l'intervalle change (y compris via la synchro).
   const nextTs = nextFeedAt(sorted, s.settings.intervalMin)?.getTime() ?? null
   useEffect(() => {
-    if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.leadMin, s.reminders, s.settings.babyName)
-  }, [logged, nextTs, s.leadMin, s.reminders, s.settings.babyName])
+    if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.reminders, s.settings.babyName)
+  }, [logged, nextTs, s.reminders, s.settings.babyName])
 
   // Tableur Google : renvoyé quelques secondes après chaque changement (saisie locale ou reçue de l'autre téléphone).
   useEffect(() => {

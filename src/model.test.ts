@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { hhmm } from './model'
 import {
   DEFAULT_SETTINGS, Feed, breastSecs, isActive, isOpen, mergeFeeds, stopBreast, tapBreast, nextFeedAt, withBottles, predictNext, recommendedMl, rowsForDay, wasteMl,
 } from './model'
@@ -102,5 +103,19 @@ describe('chrono des deux seins', () => {
     expect([f.breastL, f.breastR, f.breastMin, isActive(f)]).toEqual([420, 300, 12, false])
     f = stopBreast(tapBreast(f, 'L', t('03:13:00')), t('03:14:00')) // reprise à gauche
     expect(f.breastL).toBe(480)
+  })
+})
+
+import { planReminders } from './alarm'
+describe('rappels du prochain biberon', () => {
+  const feedAt = new Date('2026-12-11T17:00')
+  it('15, 10, 5 min avant puis à l’heure : quatre notifications', () => {
+    const plan = planReminders(feedAt, [15, 10, 5, 0], 'Ali', new Date('2026-12-11T14:00'))
+    expect(plan.map((r) => hhmm(r.at))).toEqual(['16:45', '16:50', '16:55', '17:00'])
+    expect(plan[0].title).toBe('Biberon de Ali dans 15 min')
+    expect(plan[3].title).toBe('Biberon de Ali : c’est l’heure')
+  })
+  it('ne programme pas les rappels déjà passés', () => {
+    expect(planReminders(feedAt, [15, 10, 5, 0], '', new Date('2026-12-11T16:52')).map((r) => hhmm(r.at))).toEqual(['16:55', '17:00'])
   })
 })

@@ -251,3 +251,6 @@ table.journal tr.dayrow td { background: none; font-weight: 700; padding-top: 16
 .breasts { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: stretch; }
 .breast-total { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 6px; font-size: 12.5px; color: var(--text-2); }
 .breast-total b { font-size: 17px; color: var(--text); }
+button.lead { width: 100%; text-align: left; }
+.reminder { padding: 4px 0; border-top: 1px solid var(--line); }
+.reminder:first-of-type { border-top: 0; }

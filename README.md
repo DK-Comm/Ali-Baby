@@ -9,11 +9,10 @@ Application Android de suivi des biberons d'un nouveau-né, partagée entre les 
 - **Deux curseurs dans le même biberon**, 0 à 300 ml par pas de 5 ml : quantité préparée, puis niveau restant. Bu = préparé − reste.
 - **Compléments** : plusieurs biberons dans une même session (pics de croissance), sans décaler l'alarme.
 - **Sein** : un chrono par côté (gauche, droit) affiché en temps réel, début / fin d'un appui ; molettes pour corriger.
-- **Avance de l'alarme** réglable par téléphone (pas de 5 min), mémorisée.
 - **Cases** urine, selle, vitamine D, nombril ; **température** si relevée ; **observations** au clavier ou dictées.
 - **Calculs automatiques** : laps réel depuis le biberon précédent, cumul du jour, prochain biberon (heure + intervalle réglable, 3 h par défaut).
 - **Dose quotidienne recommandée** recalculée selon l'âge (date de naissance) ou le poids ; paliers modifiables.
-- **Notifications** du prochain biberon : rappels 15, 10 et 5 min avant puis à l'heure, plus l'alarme de préparation ; tout est annulé et reprogrammé à chaque nouvelle saisie.
+- **Rappels** du prochain biberon : 15, 10, 5 min avant et à l'heure par défaut ; liste modifiable par téléphone (ajout, suppression, pas de 5 min), annulée et reprogrammée à chaque nouvelle saisie.
 - **Graphiques** : cumul du jour sur l'accueil ; par jour, semaine, mois, tout ; profil horaire.
 - **Prévision** de la quantité à préparer et suivi du lait jeté (préparé − bu).
 - **Journal** en cartes de session, une ligne par biberon, avec « Saisi par ».
