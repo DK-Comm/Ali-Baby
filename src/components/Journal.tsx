@@ -52,7 +52,7 @@ function SessionCard({ r, onEdit }: { r: Row; onEdit: (f: Feed) => void }) {
           {marks.map((m) => (
             <span key={m.label} className={`tag${m.on ? ' yes' : ' no'}`}>{m.on ? '✓ ' : ''}{m.label}</span>
           ))}
-          {r.breastMin > 0 && <span className="tag yes">Sein G {fmtClock(breastSecs(r, new Date(r.ts)).L)} · D {fmtClock(breastSecs(r, new Date(r.ts)).R)}</span>}
+          {r.breastMin > 0 && <span className="tag yes">Sein G {fmtClock(breastSecs(r, new Date(r.ts)).L)} · D {fmtClock(breastSecs(r, new Date(r.ts)).R)} · total {fmtClock(breastSecs(r, new Date(r.ts)).L + breastSecs(r, new Date(r.ts)).R)}</span>}
           {r.tempC != null && <span className="tag yes">{String(r.tempC).replace('.', ',')} °C</span>}
         </div>
         <span className="s-cumul num">cumul {r.cumulMl} ml</span>

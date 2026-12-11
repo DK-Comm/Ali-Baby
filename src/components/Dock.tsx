@@ -28,7 +28,7 @@ function BreastButtons({ feed, onTap }: { feed: Feed | null; onTap: (side: Side)
   }, [running])
   const secs = feed ? breastSecs(feed, new Date(Math.max(tick, Date.now()))) : { L: 0, R: 0 }
   return (
-    <div className="row">
+    <div className="breasts">
       {(['L', 'R'] as Side[]).map((side) => (
         <button key={side} className={`btn breast grow${running === side ? ' run' : ''}`} aria-pressed={running === side} aria-label={`Sein ${side === 'L' ? 'gauche' : 'droit'}`} onClick={() => onTap(side)}>
           <span>Sein {side === 'L' ? 'G' : 'D'}</span>
@@ -36,6 +36,10 @@ function BreastButtons({ feed, onTap }: { feed: Feed | null; onTap: (side: Side)
           <small>{running === side ? 'fin' : secs[side] ? 'reprendre' : 'début'}</small>
         </button>
       ))}
+      <div className="breast-total" aria-label="Temps total au sein">
+        <span>Total</span>
+        <b className="num">{fmtClock(secs.L + secs.R)}</b>
+      </div>
     </div>
   )
 }

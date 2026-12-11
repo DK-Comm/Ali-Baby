@@ -120,6 +120,7 @@ export function FeedSheet({ initial, isNew, lapsMin, onClose }: Props) {
             <Wheel value={Math.round(secs.R / 60)} max={60} unit="min" onChange={(v) => setF((c) => withBreast(c, breastSecs(c, new Date(c.ts)).L, v * 60))} />
           </div>
         </div>
+        <div className="note">Temps total au sein : <b>{Math.round((secs.L + secs.R) / 60)} min</b> (gauche + droit)</div>
         <label className="field">
           <span>Température (°C), si relevée</span>
           <input className="input num" inputMode="decimal" placeholder="36,8" aria-label="Température en degrés Celsius" value={temp} onChange={(e) => setTemp(e.target.value)} />

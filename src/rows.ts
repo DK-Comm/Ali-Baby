@@ -11,14 +11,14 @@ export interface Table {
 }
 
 export const JOURNAL_HEADERS = [
-  'Date', 'N° session', 'Biberon', 'Laps (min)', 'Heure', 'Sein gauche (min)', 'Sein droit (min)', 'Temps sein (min)', 'Qté préparée (ml)', 'Qté bue (ml)',
+  'Date', 'N° session', 'Biberon', 'Laps (min)', 'Heure', 'Sein gauche (min)', 'Sein droit (min)', 'Sein total (min)', 'Qté préparée (ml)', 'Qté bue (ml)',
   'Reste non bu (ml)', 'Non bu cumulé (ml)', 'Total bu session (ml)', 'Qté lait cumulée (ml)', 'Prochain biberon',
   'Selle', 'Urine', 'Vit. D', 'Nombril', 'Température (°C)', 'Observations', 'Saisi par',
 ]
 /** Colonnes booléennes (cases à cocher dans Google Sheets). */
 export const CHECK_COLUMNS = ['Selle', 'Urine', 'Vit. D', 'Nombril']
 
-export const SYNTH_HEADERS = ['Date', 'Sessions', 'Biberons', 'Total bu (ml)', 'Dose recommandée (ml)', '% de la dose', 'Non bu (ml)', 'Non bu cumulé (ml)', 'Temps sein (min)']
+export const SYNTH_HEADERS = ['Date', 'Sessions', 'Biberons', 'Total bu (ml)', 'Dose recommandée (ml)', '% de la dose', 'Non bu (ml)', 'Non bu cumulé (ml)', 'Sein total (min)']
 
 export const journalTable = (sorted: Feed[], settings: Settings): Table => {
   const rows: Cell[][] = []
