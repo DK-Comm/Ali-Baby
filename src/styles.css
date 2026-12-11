@@ -349,3 +349,23 @@ button.lead { width: 100%; text-align: left; }
 .s-sec .s-row { gap: 0; }
 .session .s-time { font-size: 24px; letter-spacing: -0.02em; }
 .session .s-author { font-size: 13px; padding: 4px 10px; }
+
+/* Accueil : « Biberons du jour » synthétique, dans les codes du journal */
+.feeds { display: flex; flex-direction: column; gap: 0; }
+.feeds .feed { display: flex; flex-direction: column; align-items: stretch; gap: 7px; width: 100%; text-align: left; padding: 9px 10px; border: 1px solid var(--frame); border-radius: 14px; background: none; }
+.f-l1 { display: flex; align-items: center; gap: 8px; }
+.feeds .feed .no { width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); color: var(--text-2); font-size: 12px; display: grid; place-items: center; flex: none; }
+.feeds .feed .time { font-size: 19px; font-weight: 750; letter-spacing: -0.02em; }
+.f-who { flex: 1; min-width: 0; color: var(--accent); font-weight: 650; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f-live { background: var(--accent); color: var(--accent-ink); font-size: 11.5px; font-weight: 650; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+.f-qty { background: var(--accent-soft); border-radius: 9px; padding: 5px 10px; font-weight: 700; font-size: 15.5px; min-width: 78px; text-align: right; white-space: nowrap; }
+.f-l2 { display: flex; align-items: center; gap: 8px; }
+.f-checks { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.f-checks .s-ck { font-size: 11.5px; padding: 4px 0; }
+.f-cum { min-width: 78px; text-align: right; padding-right: 10px; color: var(--text-2); font-size: 12.5px; white-space: nowrap; }
+.f-l3 { color: var(--text-2); font-size: 12.5px; }
+.f-laps { display: flex; align-items: center; gap: 8px; margin: 5px 6px; color: var(--text-2); font-size: 12.5px; }
+.f-laps::before, .f-laps::after { content: ''; flex: 1; height: 1px; background: var(--frame); }
+.f-laps b { color: var(--text); }
+.f-qty small { font-size: 11.5px; font-weight: 600; }
+.f-live { padding: 2px 7px; font-size: 11px; }

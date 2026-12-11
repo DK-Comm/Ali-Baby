@@ -1,41 +1,58 @@
 import { bottlesOf, breastSecs, dayKey, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
 import { setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
 
+const CHECKS: { key: 'urine' | 'stool' | 'vitD' | 'navel'; label: string }[] = [
+  { key: 'urine', label: 'Urine' },
+  { key: 'stool', label: 'Selle' },
+  { key: 'vitD', label: 'Vit. D' },
+  { key: 'navel', label: 'Nombril' },
+]
+
+/**
+ * Résumé du jour : deux lignes par session (heure, auteur, bu / cases, cumul), une troisième seulement s'il y a
+ * un complément, du sein, une température ou une note. Le laps s'affiche entre deux sessions. Le détail est dans le journal.
+ */
 export function FeedList({ rows, onEdit }: { rows: Row[]; onEdit: (f: Feed) => void }) {
   return (
     <div className="feeds">
-      {[...rows].reverse().map((r) => {
-        const meta = [
-          r.lapsMin != null ? `laps ${fmtDuration(r.lapsMin)}` : null,
-          r.breastMin ? `sein G ${Math.round(breastSecs(r, new Date(r.ts)).L / 60)} · D ${Math.round(breastSecs(r, new Date(r.ts)).R / 60)} · total ${r.breastMin} min` : null,
-          r.tempC != null ? `${String(r.tempC).replace('.', ',')} °C` : null,
-          r.author || null,
-        ].filter(Boolean)
+      {[...rows].reverse().map((r, i, all) => {
         const open = isOpen(r)
         const nb = bottlesOf(r).length
-        const tags = [nb > 1 && `${nb - 1} complément${nb > 2 ? 's' : ''}`, r.urine && 'Urine', r.stool && 'Selle', r.vitD && 'Vit. D', r.navel && 'Nombril', r.notes && 'Note'].filter(Boolean)
+        const sein = breastSecs(r, new Date(r.ts))
+        const extra = [
+          nb > 1 ? `${nb - 1} complément${nb > 2 ? 's' : ''}` : null,
+          r.breastMin ? `sein G ${Math.round(sein.L / 60)} · D ${Math.round(sein.R / 60)} · total ${r.breastMin} min` : null,
+          r.tempC != null ? `${String(r.tempC).replace('.', ',')} °C` : null,
+          r.notes ? 'note' : null,
+        ].filter(Boolean)
         return (
-          <button key={r.id} className="feed" onClick={() => onEdit(r)}>
-            <span className="no num">{r.no}</span>
-            <span className="time num">{hhmm(r.ts)}</span>
-            <span className="grow">
-              <div className="meta">{meta.join(' · ')}</div>
-              {(tags.length > 0 || open) && (
-                <div className="tags">
-                  {open && <span className="tag live">en cours</span>}
-                  {tags.map((t) => <span key={t as string} className="tag">{t}</span>)}
-                </div>
-              )}
-            </span>
-            <span className="qty num">
-              {open ? `${r.preparedMl} ml prép.` : r.bottleMl ? `${r.bottleMl} ml` : '—'}
-              <small>cumul {r.cumulMl}</small>
-            </span>
-          </button>
+          <Fragment key={r.id}>
+            <button className="feed" onClick={() => onEdit(r)}>
+              <span className="f-l1 num">
+                <span className="no">{r.no}</span>
+                <b className="time">{hhmm(r.ts)}</b>
+                <span className="f-who">{r.author}</span>
+                {open && <span className="f-live">en cours</span>}
+                <span className="f-qty">{open ? <>{r.preparedMl} ml <small>prép.</small></> : r.bottleMl ? `${r.bottleMl} ml` : '—'}</span>
+              </span>
+              <span className="f-l2">
+                <span className="f-checks">
+                  {CHECKS.map((c) => (
+                    <span key={c.key} className={`s-ck${r[c.key] ? ' on' : ''}`}>{r[c.key] ? '✓ ' : ''}{c.label}</span>
+                  ))}
+                </span>
+                <span className="f-cum num">cumul {r.cumulMl}</span>
+              </span>
+              {extra.length > 0 && <span className="f-l3 num">{extra.join(' · ')}</span>}
+            </button>
+            {r.lapsMin != null && (
+              <div className="f-laps num">⏱ {i === all.length - 1 ? 'laps depuis la veille' : 'laps'} <b>{fmtDuration(r.lapsMin)}</b></div>
+            )}
+          </Fragment>
         )
       })}
     </div>
