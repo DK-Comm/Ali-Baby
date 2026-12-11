@@ -1,6 +1,6 @@
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { alarmRinging, onRinging, scheduleAlarm, stopAlarm } from './alarm'
 import { FeedSheet } from './components/FeedSheet'
 import { Home } from './components/Home'
@@ -13,7 +13,7 @@ import { Dock } from './components/Dock'
 import { Growth } from './growth/Growth'
 import { liveMeasures } from './growth/model'
 import { schedulePushSheet } from './sheets'
-import { blankFeed, getState, saveFeed, syncNow, useStore } from './store'
+import { blankFeed, getState, saveFeed, syncNow, useStore, setDockOpen } from './store'
 
 type Tab = 'home' | 'journal' | 'stats' | 'growth' | 'settings'
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -78,13 +78,33 @@ export default function App() {
     if (logged) schedulePushSheet(sorted, s.settings, liveMeasures(s.measures))
   }, [logged, sorted, s.settings, s.measures])
 
+  // Geste / bouton « retour » : ferme la fiche, puis replie le bandeau biberon, sinon met l'appli en arrière-plan.
+  const back = useRef<() => boolean>(() => false)
+  back.current = () => {
+    if (sheet) setSheet(null)
+    else if (tab === 'home' && s.dockOpen) setDockOpen(false)
+    else return false
+    return true
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') back.current()
+    }
+    window.addEventListener('keydown', key)
+    const sub = Capacitor.isNativePlatform() ? CapApp.addListener('backButton', () => void (back.current() || CapApp.minimizeApp())) : null
+    return () => {
+      window.removeEventListener('keydown', key)
+      void sub?.then((h) => h.remove())
+    }
+  }, [])
+
   if (!s.profile) return <Login />
 
   // Horodatage : la session est enregistrée tout de suite (l'alarme part), le bu se note ensuite.
-  const start = (preparedMl: number) => {
+  const start = (preparedMl: number, extras: Partial<Feed> = {}) => {
     const at = new Date()
     setNow(at)
-    saveFeed(withBottles(blankFeed(at), preparedMl > 0 ? [{ preparedMl, drunkMl: null }] : []))
+    saveFeed({ ...withBottles(blankFeed(at), preparedMl > 0 ? [{ preparedMl, drunkMl: null }] : []), ...extras })
   }
   const openEdit = (f: Feed) => setSheet({ feed: getState().feeds[f.id] ?? f, isNew: false })
   const lapsFor = (f: Feed): number | null => {
@@ -105,7 +125,7 @@ export default function App() {
       {tab === 'stats' && <Stats s={s} sorted={sorted} now={now} />}
       {tab === 'growth' && <Growth s={s} goSettings={() => setTab('settings')} />}
       {tab === 'settings' && <SettingsPage s={s} />}
-      {tab === 'home' && !sheet && <Dock s={s} sorted={sorted} now={now} onStart={start} onDetails={openEdit} />}
+      {tab === 'home' && !sheet && <Dock s={s} sorted={sorted} now={now} onStart={start} onDetails={openEdit} open={s.dockOpen} onOpen={setDockOpen} />}
       <nav className="nav">
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>

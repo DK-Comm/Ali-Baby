@@ -19,6 +19,7 @@ export interface State {
   reminders: number[] // rappels avant le prochain biberon, en minutes (0 = à l'heure) — propres à ce téléphone, donc à chaque parent
   prepMin: number // temps de préparation : l'alarme sonne ce nombre de minutes avant le biberon — propre à ce téléphone
   homeHidden: string[] // cartes masquées sur l'accueil — propre à ce téléphone
+  dockOpen: boolean // bandeau biberon déplié ou replié — propre à ce téléphone
   homeOrder: string[] // ordre des cartes de l'accueil — propre à ce téléphone
   theme: 'auto' | 'light' | 'dark' // propre à ce téléphone
   sync: SyncState
@@ -40,6 +41,7 @@ const load = (): State => {
     reminders: [15, 10, 5, 0],
     prepMin: 10,
     homeHidden: ['waste', 'weight'],
+    dockOpen: true,
     homeOrder: [],
     theme: 'auto',
     sync: { status: 'idle', lastAt: null, error: null },
@@ -98,6 +100,7 @@ export const setReminders = (list: number[]) => set({ reminders: cleanReminders(
 
 export const setPrepMin = (m: number) => set({ prepMin: Math.min(60, Math.max(0, Math.round(m / 5) * 5)) })
 export const setHomeHidden = (ids: string[]) => set({ homeHidden: [...new Set(ids)] })
+export const setDockOpen = (open: boolean) => set({ dockOpen: open })
 export const setHomeOrder = (order: string[]) => set({ homeOrder: order })
 
 /** Bascule clair / sombre à partir du thème réellement affiché. */
