@@ -1,5 +1,7 @@
 // Modèle de données et calculs purs (aucune dépendance navigateur).
 
+export type Side = 'L' | 'R'
+
 /** Un biberon d'une session : quantité préparée au départ, quantité réellement bue (null = pas encore notée). */
 export interface Bottle {
   preparedMl: number
@@ -11,8 +13,11 @@ export interface Feed {
   id: string
   ts: string // ISO — début du biberon / de la tétée
   author: string
-  breastMin: number
-  breastStart?: string | null // chrono du sein en cours (heure de début), sinon absent
+  breastMin: number // total des deux seins, en minutes (dérivé de breastL + breastR)
+  breastL?: number // sein gauche, secondes cumulées
+  breastR?: number // sein droit, secondes cumulées
+  breastSide?: Side | null // sein dont le chrono tourne
+  breastStart?: string | null // heure de début du chrono en cours
   bottles?: Bottle[] // biberon principal + compléments éventuels de la même session
   bottleMl: number // total bu sur la session (dérivé de bottles)
   preparedMl: number | null // total préparé sur la session (dérivé de bottles)
@@ -135,15 +140,41 @@ export const bottlesOf = (f: Feed): Bottle[] =>
 /** Session en cours : au moins un biberon dont la quantité bue n'est pas encore notée. */
 export const isOpen = (f: Feed): boolean => bottlesOf(f).some((b) => b.drunkMl == null)
 
-/** Session active : un biberon reste à noter, ou le chrono du sein tourne. */
+/** Session active : un biberon reste à noter, ou un chrono de sein tourne. */
 export const isActive = (f: Feed): boolean => isOpen(f) || !!f.breastStart
 
-/** Arrête le chrono du sein et ajoute la durée écoulée (au moins 1 min) au temps sein de la session. */
+/** Secondes par sein à l'instant `at`, chrono en cours compris. */
+export const breastSecs = (f: Feed, at: Date): { L: number; R: number } => {
+  const base = { L: f.breastL ?? (f.breastR == null ? f.breastMin * 60 : 0), R: f.breastR ?? 0 }
+  if (f.breastStart && f.breastSide)
+    base[f.breastSide] += Math.max(0, Math.round((at.getTime() - new Date(f.breastStart).getTime()) / 1000))
+  return base
+}
+
+/** Fixe les secondes de chaque sein et recalcule le total en minutes. */
+export const withBreast = (f: Feed, L: number, R: number): Feed => ({
+  ...f,
+  breastL: L,
+  breastR: R,
+  breastMin: L + R > 0 ? Math.max(1, Math.round((L + R) / 60)) : 0,
+})
+
+/** Arrête le chrono en cours et verse la durée écoulée sur le bon sein. */
 export const stopBreast = (f: Feed, at: Date): Feed => {
   if (!f.breastStart) return f
-  const min = Math.max(1, Math.round((at.getTime() - new Date(f.breastStart).getTime()) / 60000))
-  return { ...f, breastMin: Math.min(90, f.breastMin + min), breastStart: null }
+  const t = breastSecs(f, at)
+  return { ...withBreast(f, t.L, t.R), breastSide: null, breastStart: null }
 }
+
+/** Appui sur le bouton d'un sein : démarre ce côté (en arrêtant l'autre), ou l'arrête s'il tournait. */
+export const tapBreast = (f: Feed, side: Side, at: Date): Feed => {
+  const wasRunning = f.breastStart ? f.breastSide : null
+  const stopped = stopBreast(f, at)
+  return wasRunning === side ? stopped : { ...stopped, breastSide: side, breastStart: at.toISOString() }
+}
+
+export const fmtClock = (sec: number): string =>
+  `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
 
 /** Recalcule les totaux de la session à partir de ses biberons. */
 export const withBottles = (f: Feed, bottles: Bottle[]): Feed => ({

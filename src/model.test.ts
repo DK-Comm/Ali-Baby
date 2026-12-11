@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_SETTINGS, Feed, isActive, isOpen, mergeFeeds, stopBreast, nextFeedAt, withBottles, predictNext, recommendedMl, rowsForDay, wasteMl,
+  DEFAULT_SETTINGS, Feed, breastSecs, isActive, isOpen, mergeFeeds, stopBreast, tapBreast, nextFeedAt, withBottles, predictNext, recommendedMl, rowsForDay, wasteMl,
 } from './model'
 
 const feed = (ts: string, ml: number, extra: Partial<Feed> = {}): Feed => ({
@@ -90,12 +90,17 @@ describe('session à plusieurs biberons', () => {
   })
 })
 
-describe('chrono du sein', () => {
-  it('début puis fin : la durée s’ajoute au temps sein', () => {
-    const f = { ...feed('2026-12-01T03:00', 0), breastMin: 5, breastStart: new Date('2026-12-01T03:10').toISOString() }
+describe('chrono des deux seins', () => {
+  const t = (hm: string) => new Date(`2026-12-01T${hm}`)
+  it('gauche puis droit : chaque côté a son cumul, le total suit', () => {
+    let f = tapBreast(feed('2026-12-01T03:00', 0), 'L', t('03:00:00'))
     expect(isActive(f)).toBe(true)
-    const done = stopBreast(f, new Date('2026-12-01T03:22:20'))
-    expect(done.breastMin).toBe(17)
-    expect(isActive(done)).toBe(false)
+    expect(breastSecs(f, t('03:04:10')).L).toBe(250)
+    f = tapBreast(f, 'R', t('03:07:00')) // bascule : arrête la gauche, démarre la droite
+    expect([f.breastL, f.breastSide]).toEqual([420, 'R'])
+    f = tapBreast(f, 'R', t('03:12:00')) // même bouton : arrêt
+    expect([f.breastL, f.breastR, f.breastMin, isActive(f)]).toEqual([420, 300, 12, false])
+    f = stopBreast(tapBreast(f, 'L', t('03:13:00')), t('03:14:00')) // reprise à gauche
+    expect(f.breastL).toBe(480)
   })
 })

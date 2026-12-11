@@ -1,5 +1,8 @@
 // Tableaux « Journal » (une ligne par biberon) et « Synthèse par jour », communs à l'export xlsx et à Google Sheets.
-import { bottlesOf, dayKey, dayTotals, wasteByDay, Feed, hhmm, isOpen, recommendedMl, rowsForDay, Settings } from './model'
+import { bottlesOf, breastSecs, dayKey, dayTotals, wasteByDay, Feed, hhmm, isOpen, recommendedMl, rowsForDay, Settings } from './model'
+
+/** Secondes → minutes à une décimale. */
+const min1 = (sec: number) => Math.round(sec / 6) / 10
 
 export type Cell = string | number | boolean
 export interface Table {
@@ -8,7 +11,7 @@ export interface Table {
 }
 
 export const JOURNAL_HEADERS = [
-  'Date', 'N° session', 'Biberon', 'Laps (min)', 'Heure', 'Temps sein (min)', 'Qté préparée (ml)', 'Qté bue (ml)',
+  'Date', 'N° session', 'Biberon', 'Laps (min)', 'Heure', 'Sein gauche (min)', 'Sein droit (min)', 'Temps sein (min)', 'Qté préparée (ml)', 'Qté bue (ml)',
   'Reste non bu (ml)', 'Non bu cumulé (ml)', 'Total bu session (ml)', 'Qté lait cumulée (ml)', 'Prochain biberon',
   'Selle', 'Urine', 'Vit. D', 'Nombril', 'Température (°C)', 'Observations', 'Saisi par',
 ]
@@ -34,6 +37,8 @@ export const journalTable = (sorted: Feed[], settings: Settings): Table => {
           !b ? 'Tétée' : first ? 'Biberon' : `Complément ${i}`,
           first ? r.lapsMin ?? '' : '',
           hhmm(!first && b?.ts ? b.ts : r.ts),
+          first && r.breastMin ? min1(breastSecs(r, new Date(r.ts)).L) : '',
+          first && r.breastMin ? min1(breastSecs(r, new Date(r.ts)).R) : '',
           first ? r.breastMin || '' : '',
           b ? b.preparedMl : '',
           !b ? '' : b.drunkMl == null ? 'en cours' : b.drunkMl,

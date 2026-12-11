@@ -1,4 +1,4 @@
-import { ageDays, bottlesOf, dayKey, Feed, fmtAge, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
+import { ageDays, bottlesOf, breastSecs, dayKey, Feed, fmtAge, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
 import { setLeadMin, State } from '../store'
 import { DayChart } from './Charts'
 
@@ -8,7 +8,7 @@ export function FeedList({ rows, onEdit }: { rows: Row[]; onEdit: (f: Feed) => v
       {[...rows].reverse().map((r) => {
         const meta = [
           r.lapsMin != null ? `laps ${fmtDuration(r.lapsMin)}` : null,
-          r.breastMin ? `sein ${r.breastMin} min` : null,
+          r.breastMin ? `sein G ${Math.round(breastSecs(r, new Date(r.ts)).L / 60)} · D ${Math.round(breastSecs(r, new Date(r.ts)).R / 60)} min` : null,
           r.tempC != null ? `${String(r.tempC).replace('.', ',')} °C` : null,
           r.author || null,
         ].filter(Boolean)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bottle, bottlesOf, EXTRA_ML, Feed, hhmm, isActive, predictNext, stopBreast, withBottles } from '../model'
+import { Bottle, bottlesOf, breastSecs, EXTRA_ML, Feed, fmtClock, hhmm, isActive, predictNext, Side, stopBreast, tapBreast, withBottles } from '../model'
 import { blankFeed, saveFeed, State } from '../store'
 import { BottleSlider } from './BottleSlider'
 
@@ -15,9 +15,29 @@ interface Props {
 
 const RECENT_MS = 3600000
 const newBottle = (preparedMl: number): Bottle => ({ preparedMl, drunkMl: null, ts: new Date().toISOString() })
-const clock = (ms: number) => {
-  const sec = Math.max(0, Math.floor(ms / 1000))
-  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`
+
+/** Deux chronos, sein gauche et sein droit : un appui démarre un côté (et arrête l'autre), un second l'arrête. */
+function BreastButtons({ feed, onTap }: { feed: Feed | null; onTap: (side: Side) => void }) {
+  const running = feed?.breastStart ? feed.breastSide : null
+  const [tick, setTick] = useState(() => Date.now())
+  useEffect(() => {
+    if (!running) return
+    setTick(Date.now())
+    const t = setInterval(() => setTick(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [running])
+  const secs = feed ? breastSecs(feed, new Date(Math.max(tick, Date.now()))) : { L: 0, R: 0 }
+  return (
+    <div className="row">
+      {(['L', 'R'] as Side[]).map((side) => (
+        <button key={side} className={`btn breast grow${running === side ? ' run' : ''}`} aria-pressed={running === side} aria-label={`Sein ${side === 'L' ? 'gauche' : 'droit'}`} onClick={() => onTap(side)}>
+          <span>Sein {side === 'L' ? 'G' : 'D'}</span>
+          <b className="num">{fmtClock(secs[side])}</b>
+          <small>{running === side ? 'fin' : secs[side] ? 'reprendre' : 'début'}</small>
+        </button>
+      ))}
+    </div>
+  )
 }
 
 /**
@@ -39,9 +59,9 @@ function Idle({ s, sorted, now, last, onStart }: Pick<Props, 's' | 'sorted' | 'n
   const prepared = chosen ?? pred.prepareMl
   // Pendant l'heure qui suit le dernier biberon, sein et complément se rattachent à la même session.
   const recent = last && now.getTime() - new Date(last.ts).getTime() < RECENT_MS ? last : null
-  const startBreast = () => {
+  const startBreast = (side: Side) => {
     const at = new Date()
-    saveFeed({ ...(recent ?? withBottles(blankFeed(at), [])), breastStart: at.toISOString() })
+    saveFeed(tapBreast(recent ?? withBottles(blankFeed(at), []), side, at))
   }
   return (
     <div className="dock">
@@ -51,14 +71,12 @@ function Idle({ s, sorted, now, last, onStart }: Pick<Props, 's' | 'sorted' | 'n
           <div className="big num">{prepared} <small>ml préparés</small></div>
           <div className="muted">{pred.prepareMl > 0 ? `Suggestion : ${pred.prepareMl} ml · glisse sur le biberon` : 'Glisse sur le biberon pour régler'}</div>
         </div>
-        <div className="row">
-          <button className="btn grow" onClick={startBreast}>Sein : début</button>
-          {recent && (
-            <button className="btn grow" onClick={() => saveFeed(withBottles(recent, [...bottlesOf(recent), newBottle(EXTRA_ML)]))}>
-              + Complément {hhmm(recent.ts)}
-            </button>
-          )}
-        </div>
+        <BreastButtons feed={recent} onTap={startBreast} />
+        {recent && (
+          <button className="btn" onClick={() => saveFeed(withBottles(recent, [...bottlesOf(recent), newBottle(EXTRA_ML)]))}>
+            + Complément au biberon de {hhmm(recent.ts)}
+          </button>
+        )}
         <button
           className="cta"
           disabled={prepared === 0}
@@ -81,21 +99,11 @@ function Ongoing({ feed, idx, onDetails }: { feed: Feed; idx: number; onDetails:
   const [prepared, setPrepared] = useState(bottle ? bottle.preparedMl : bottles.length ? EXTRA_ML : 90)
   const [rest, setRest] = useState(0) // par défaut : tout bu ; on remonte le rond foncé s'il reste du lait
   const r = Math.min(rest, prepared)
-  const running = !!feed.breastStart
-  const [tick, setTick] = useState(() => Date.now())
-  useEffect(() => {
-    if (!running) return
-    const t = setInterval(() => setTick(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [running])
-
   /** Session avec le biberon en cours noté (bu = préparé − reste) et, au besoin, un biberon ajouté. */
   const withCurrent = (extra?: Bottle): Feed => {
     const next = bottle ? bottles.map((b, i) => (i === idx ? { ...b, preparedMl: prepared, drunkMl: prepared - r } : b)) : bottles
     return withBottles(feed, extra ? [...next, extra] : next)
   }
-  const toggleBreast = () =>
-    saveFeed(running ? stopBreast(feed, new Date()) : { ...feed, breastStart: new Date().toISOString() })
   const finish = () => {
     const saved = stopBreast(withCurrent(), new Date())
     saveFeed(saved)
@@ -119,16 +127,10 @@ function Ongoing({ feed, idx, onDetails }: { feed: Feed; idx: number; onDetails:
         ) : (
           <div>
             <div className="muted">Session de {hhmm(feed.ts)} · sein</div>
-            <div className="big num">{feed.breastMin} <small>min de sein</small></div>
+            <div className="muted">Ajoute un biberon si besoin, sinon « Terminer ».</div>
           </div>
         )}
-        <button className={`btn breast${running ? ' run' : ''}`} onClick={toggleBreast}>
-          {running ? (
-            <>Sein : fin <b className="num">{clock(tick - new Date(feed.breastStart!).getTime())}</b></>
-          ) : (
-            <>Sein : début{feed.breastMin > 0 && bottle ? ` · déjà ${feed.breastMin} min` : ''}</>
-          )}
-        </button>
+        <BreastButtons feed={feed} onTap={(side) => saveFeed(tapBreast(feed, side, new Date()))} />
         <div className="row">
           <button className="btn grow" onClick={() => saveFeed(withCurrent(newBottle(bottle ? EXTRA_ML : prepared)))}>
             {bottle ? '+ Complément' : `+ Biberon ${prepared} ml`}

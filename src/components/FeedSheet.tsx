@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bottle, bottlesOf, EXTRA_ML, Feed, fmtDuration, hhmm, withBottles } from '../model'
+import { Bottle, bottlesOf, breastSecs, EXTRA_ML, Feed, fmtDuration, hhmm, withBottles, withBreast } from '../model'
 import { dictate } from '../speech'
 import { deleteFeed, saveFeed } from '../store'
 import { BottleSlider } from './BottleSlider'
@@ -36,6 +36,7 @@ export function FeedSheet({ initial, isNew, lapsMin, onClose }: Props) {
   const up = (patch: Partial<Feed>) => setF((cur) => ({ ...cur, ...patch }))
   const upBottle = (patch: Partial<Bottle>) => setBottles((bs) => bs.map((b, i) => (i === sel ? { ...b, ...patch } : b)))
 
+  const secs = breastSecs({ ...f, breastStart: null }, new Date())
   const cur = bottles[sel]
   const rest = cur ? cur.preparedMl - (cur.drunkMl ?? 0) : 0
   const totalDrunk = bottles.reduce((a, b) => a + (b.drunkMl ?? 0), 0)
@@ -111,15 +112,18 @@ export function FeedSheet({ initial, isNew, lapsMin, onClose }: Props) {
 
         <div className="grid2">
           <div className="card">
-            <h2>Temps sein</h2>
-            <Wheel value={f.breastMin} max={90} unit="min" onChange={(v) => up({ breastMin: v })} />
+            <h2>Sein gauche</h2>
+            <Wheel value={Math.round(secs.L / 60)} max={60} unit="min" onChange={(v) => setF((c) => withBreast(c, v * 60, breastSecs(c, new Date(c.ts)).R))} />
           </div>
           <div className="card">
-            <h2>Température</h2>
-            <input className="input num" inputMode="decimal" placeholder="36,8" aria-label="Température en degrés Celsius" value={temp} onChange={(e) => setTemp(e.target.value)} />
-            <div className="muted" style={{ marginTop: 8 }}>°C · si relevée</div>
+            <h2>Sein droit</h2>
+            <Wheel value={Math.round(secs.R / 60)} max={60} unit="min" onChange={(v) => setF((c) => withBreast(c, breastSecs(c, new Date(c.ts)).L, v * 60))} />
           </div>
         </div>
+        <label className="field">
+          <span>Température (°C), si relevée</span>
+          <input className="input num" inputMode="decimal" placeholder="36,8" aria-label="Température en degrés Celsius" value={temp} onChange={(e) => setTemp(e.target.value)} />
+        </label>
 
         <div className="row">
           <textarea className="input grow" style={{ minHeight: 56 }} placeholder="Observations…" value={f.notes} onChange={(e) => up({ notes: e.target.value })} />
