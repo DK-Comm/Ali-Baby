@@ -1,10 +1,18 @@
-import { bottlesOf, breastSecs, dayKey, fmtClock, dayStart, Feed, fmtDuration, hhmm, isOpen, Row, rowsForDay, wasteByDay } from '../model'
+import { Fragment } from 'react'
+import { bottlesOf, breastSecs, dayKey, dayStart, Feed, fmtDuration, hhmm, isOpen, Row, rowsForDay, wasteByDay } from '../model'
 import { State } from '../store'
 
-/** Une session = une carte. Chaque biberon de la session (principal + compléments) a sa propre ligne. */
+const min = (secs: number) => `${Math.round(secs / 60)} min`
+
+/**
+ * Une session = une carte : en-tête (heure, prochain, auteur), cumul du jour, puis une section encadrée par
+ * thème (biberons, sein, cases) et les cadres température / observation. La ligne bleutée donne le résultat.
+ */
 function SessionCard({ r, onEdit }: { r: Row; onEdit: (f: Feed) => void }) {
   const bottles = bottlesOf(r)
   const open = isOpen(r)
+  const multi = bottles.length > 1
+  const sein = breastSecs(r, new Date())
   const marks = [
     { on: r.urine, label: 'Urine' },
     { on: r.stool, label: 'Selle' },
@@ -12,33 +20,29 @@ function SessionCard({ r, onEdit }: { r: Row; onEdit: (f: Feed) => void }) {
     { on: r.navel, label: 'Nombril' },
   ]
   return (
-    <button className={`session${bottles.length > 1 ? ' multi' : ''}`} onClick={() => onEdit(r)}>
+    <button className="session" onClick={() => onEdit(r)}>
       <div className="s-head">
         <span className="s-no num">{r.no}</span>
         <b className="s-time num">{hhmm(r.ts)}</b>
-        <span className="s-meta">
-          {r.lapsMin != null ? `laps ${fmtDuration(r.lapsMin)}` : 'premier biberon'} · prochain {hhmm(r.nextAt)}
-        </span>
+        <span className="s-meta num">prochain {hhmm(r.nextAt)}</span>
         <span className="s-author">{r.author}</span>
       </div>
+      <div className="s-cumul num">cumul du jour <b>{r.cumulMl} ml</b></div>
 
       {bottles.length > 0 && (
-        <div className="s-bottles num">
+        <div className="s-sec num">
           <div className="s-row head"><span /><span>Préparé</span><span>Bu</span><span>Reste</span></div>
           {bottles.map((b, i) => (
-            <div key={i} className="s-row">
-              <span className="s-name">
-                {i === 0 ? 'Biberon' : `Complément ${i}`}
-                {i > 0 && b.ts ? <small> · {hhmm(b.ts)}</small> : null}
-              </span>
+            <div key={i} className={`s-row${multi ? '' : ' hl'}`}>
+              <span className="s-name">{i === 0 ? 'Biberon' : `Complément ${i}`}</span>
               <span>{b.preparedMl} ml</span>
               <span><b>{b.drunkMl == null ? 'en cours' : `${b.drunkMl} ml`}</b></span>
               <span>{b.drunkMl == null ? '—' : `${b.preparedMl - b.drunkMl} ml`}</span>
             </div>
           ))}
-          {bottles.length > 1 && (
-            <div className="s-row total">
-              <span className="s-name">Total session</span>
+          {multi && (
+            <div className="s-row hl">
+              <span className="s-name">Total</span>
               <span>{r.preparedMl} ml</span>
               <span><b>{open ? 'en cours' : `${r.bottleMl} ml`}</b></span>
               <span>{open ? '—' : `${(r.preparedMl ?? 0) - r.bottleMl} ml`}</span>
@@ -47,18 +51,41 @@ function SessionCard({ r, onEdit }: { r: Row; onEdit: (f: Feed) => void }) {
         </div>
       )}
 
-      <div className="s-foot">
-        <div className="tags">
-          {marks.map((m) => (
-            <span key={m.label} className={`tag${m.on ? ' yes' : ' no'}`}>{m.on ? '✓ ' : ''}{m.label}</span>
-          ))}
-          {r.breastMin > 0 && <span className="tag yes">Sein G {fmtClock(breastSecs(r, new Date(r.ts)).L)} · D {fmtClock(breastSecs(r, new Date(r.ts)).R)} · total {fmtClock(breastSecs(r, new Date(r.ts)).L + breastSecs(r, new Date(r.ts)).R)}</span>}
-          {r.tempC != null && <span className="tag yes">{String(r.tempC).replace('.', ',')} °C</span>}
+      {sein.L + sein.R > 0 && (
+        <div className="s-sec num">
+          <div className="s-row head"><span /><span>Gauche</span><span>Droit</span><span>Total</span></div>
+          <div className="s-row hl">
+            <span className="s-name">Sein</span>
+            <span>{min(sein.L)}</span>
+            <span><b>{min(sein.R)}</b></span>
+            <span>{min(sein.L + sein.R)}</span>
+          </div>
         </div>
-        <span className="s-cumul num">cumul {r.cumulMl} ml</span>
+      )}
+
+      <div className="s-sec s-checks">
+        {marks.map((m) => (
+          <span key={m.label} className={`s-ck${m.on ? ' on' : ''}`}>{m.on ? '✓ ' : ''}{m.label}</span>
+        ))}
       </div>
-      {r.notes && <div className="s-notes">{r.notes}</div>}
+
+      {r.tempC != null && (
+        <div className="s-box num"><small>Température</small>{String(r.tempC).replace('.', ',')} °C</div>
+      )}
+      {r.notes && (
+        <div className="s-box"><small>Observation</small><i>« {r.notes} »</i></div>
+      )}
     </button>
+  )
+}
+
+/** Temps réel écoulé depuis le biberon précédent : une carte à part, entre deux sessions. */
+function LapsCard({ min: m, overnight }: { min: number; overnight: boolean }) {
+  return (
+    <div className="laps-card">
+      <span>⏱ {overnight ? 'Laps depuis le biberon de la veille' : 'Laps entre les deux biberons'}</span>
+      <b className="num">{fmtDuration(m)}</b>
+    </div>
   )
 }
 
@@ -83,7 +110,12 @@ export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdi
                 {rows[rows.length - 1].cumulMl} ml · {rows.length} session{rows.length > 1 ? 's' : ''} · {nbBottles} biberon{nbBottles > 1 ? 's' : ''} · non bu {waste.get(d) ?? 0} ml
               </span>
             </div>
-            {[...rows].reverse().map((r) => <SessionCard key={r.id} r={r} onEdit={onEdit} />)}
+            {[...rows].reverse().map((r, i, all) => (
+              <Fragment key={r.id}>
+                <SessionCard r={r} onEdit={onEdit} />
+                {r.lapsMin != null && <LapsCard min={r.lapsMin} overnight={i === all.length - 1} />}
+              </Fragment>
+            ))}
           </section>
         )
       })}

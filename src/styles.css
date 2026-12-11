@@ -323,3 +323,29 @@ button.lead { width: 100%; text-align: left; }
 .modal-box h3 { font-size: 18px; line-height: 1.25; }
 .modal-box p { margin: 0; font-size: 15px; }
 .btn.danger.solid { background: var(--crit); color: #fff; }
+
+/* Journal v2 : cartes uniformes, sections encadrées, ligne de résultat bleutée, laps en carte à part */
+:root { --frame: var(--line); }
+@supports (color: color-mix(in srgb, red, blue)) { :root { --frame: color-mix(in srgb, var(--accent) 32%, var(--line)); } }
+.session, .session.multi { gap: 10px; border: 1px solid var(--frame); border-left: 1px solid var(--frame); padding: 14px; }
+.session .s-head { display: flex; align-items: center; gap: 10px; }
+.session .s-meta { flex: 1; min-width: 0; color: var(--text-2); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.session .s-cumul { background: var(--accent-soft); border-radius: 10px; padding: 8px 10px; text-align: center; font-size: 14px; color: var(--text); }
+.s-sec { border: 1px solid var(--frame); border-radius: 14px; padding: 6px; }
+.s-sec .s-row { display: grid; grid-template-columns: minmax(0, 1fr) 62px 64px 62px; align-items: center; padding: 9px 8px; font-size: 15px; text-align: right; border-top: 1px solid var(--line); border-radius: 0; background: none; font-weight: 400; }
+.s-sec .s-row > :first-child { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-sec .s-row > span { white-space: nowrap; }
+.s-sec .s-row.head { border-top: 0; padding: 2px 8px 6px; font-size: 11.5px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.05em; }
+.s-sec .s-row.hl { background: var(--accent-soft); border-top-color: transparent; border-radius: 10px; font-weight: 700; }
+.s-sec .s-row.head + .s-row { border-top-color: var(--line); }
+.s-sec .s-row.head + .s-row.hl { border-top-color: transparent; }
+.s-checks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.s-ck { font-size: 12.5px; padding: 6px 0; border-radius: 99px; text-align: center; background: var(--surface-2); color: var(--text-2); opacity: 0.6; white-space: nowrap; }
+.s-ck.on { background: var(--accent-soft); color: var(--text); font-weight: 650; opacity: 1; }
+.s-box { background: var(--accent-soft); border-radius: 10px; padding: 9px 12px; font-size: 14px; color: var(--text); }
+.s-box small { display: block; font-size: 11.5px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+.laps-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 16px 12px; background: var(--surface); border: 1px solid var(--frame); border-radius: 16px; color: var(--text-2); font-size: 13.5px; text-align: center; }
+.laps-card b { color: var(--text); font-size: 20px; letter-spacing: -0.01em; }
+.s-sec .s-row { gap: 0; }
+.session .s-time { font-size: 24px; letter-spacing: -0.02em; }
+.session .s-author { font-size: 13px; padding: 4px 10px; }
