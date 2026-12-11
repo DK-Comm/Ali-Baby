@@ -41,7 +41,7 @@ function Curve({ pts, metric }: { pts: Point[]; metric: Metric }) {
         {[lo + pad, hi - pad].map((v, i) => (
           <g key={i}>
             <line className="gridl" x1={34} x2={W - 44} y1={y(v)} y2={y(v)} />
-            <text className="axis" x={30} y={y(v) + 3.5} textAnchor="end">{metric.key === 'weightG' ? (v / 1000).toFixed(1).replace('.', ',') : Math.round(v * 10) / 10}</text>
+            <text className="axis" x={30} y={y(v) + 3.5} textAnchor="end">{metric.key === 'weightG' ? (v / 1000).toFixed(2).replace('.', ',') : Math.round(v * 10) / 10}</text>
           </g>
         ))}
         <text className="axis" x={34} y={H - 5} textAnchor="start">{frDate(pts[0].date)}</text>
@@ -88,7 +88,7 @@ function Entry({ s, sorted }: { s: State; sorted: Measure[] }) {
           <div className="big num">{metric.fmt(value)}</div>
           <div className="muted" style={{ textAlign: 'right' }}>
             {pts.length ? `dernière : ${metric.fmt(base)}` : 'première mesure'}
-            {value !== base && pts.length ? <><br />écart : {value > base ? '+' : '−'}{metric.fmt(Math.abs(Math.round((value - base) * 100) / 100))}</> : null}
+            {value !== base && pts.length ? <><br />écart : {value > base ? '+' : '−'}{metric.fmtDelta(Math.abs(value - base))}</> : null}
           </div>
         </div>
         <Ruler metric={metric} value={value} onChange={(v) => setDraft((d) => ({ ...d, [key]: v }))} />
@@ -121,7 +121,7 @@ export function Growth({ s }: { s: State }) {
                   <div className="big num">{m.fmt(t.last.value)}</div>
                   <div className="muted" style={{ textAlign: 'right' }}>
                     {frDate(t.last.date)}
-                    {t.delta != null && <><br />{t.delta >= 0 ? '+' : '−'}{m.fmt(Math.abs(t.delta))} en {t.days} j{t.perDay != null ? ` · ${perDay(m, t.perDay)}` : ''}</>}
+                    {t.delta != null && <><br />{t.delta >= 0 ? '+' : '−'}{m.fmtDelta(Math.abs(t.delta))} en {t.days} j{t.perDay != null ? ` · ${perDay(m, t.perDay)}` : ''}</>}
                   </div>
                 </div>
               )}

@@ -16,8 +16,12 @@ describe('silo poids', () => {
     expect([t.delta, t.days, t.perDay]).toEqual([210, 7, 30])
     expect(trend(series(all, 'headCm'))!.delta).toBeNull()
   })
-  it('crans : 10 g, 0,5 cm, 0,1 cm, bornés', () => {
-    expect(snap(METRICS[0], 3456)).toBe(3460)
+  it('poids au millième, écart en grammes', () => {
+    expect(METRICS[0].fmt(3520)).toBe('3,520 kg')
+    expect(METRICS[0].fmtDelta(230)).toBe('230 g')
+  })
+  it('crans : 5 g, 0,5 cm, 0,1 cm, bornés', () => {
+    expect(snap(METRICS[0], 3456)).toBe(3455)
     expect(snap(METRICS[1], 50.3)).toBe(50.5)
     expect(snap(METRICS[2], 35.04)).toBe(35)
     expect(snap(METRICS[0], 5)).toBe(1000)

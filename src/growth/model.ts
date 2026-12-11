@@ -24,14 +24,15 @@ export interface Metric {
   start: number // valeur proposée pour la toute première mesure
   major: number // graduation principale de la réglette
   fmt: (v: number) => string
+  fmtDelta: (v: number) => string // écart entre deux mesures (valeur absolue)
 }
 
 const fr = (v: number, digits: number) => v.toFixed(digits).replace('.', ',')
 
 export const METRICS: Metric[] = [
-  { key: 'weightG', label: 'Poids', short: 'Poids', unit: 'kg', min: 1000, max: 20000, step: 10, start: 3300, major: 100, fmt: (v) => `${fr(v / 1000, 2)} kg` },
-  { key: 'heightCm', label: 'Taille', short: 'Taille', unit: 'cm', min: 30, max: 110, step: 0.5, start: 50, major: 5, fmt: (v) => `${fr(v, 1)} cm` },
-  { key: 'headCm', label: 'Périmètre crânien', short: 'Crâne', unit: 'cm', min: 25, max: 60, step: 0.1, start: 35, major: 1, fmt: (v) => `${fr(v, 1)} cm` },
+  { key: 'weightG', label: 'Poids', short: 'Poids', unit: 'kg', min: 1000, max: 20000, step: 5, start: 3300, major: 100, fmt: (v) => `${fr(v / 1000, 3)} kg`, fmtDelta: (v) => `${Math.round(v)} g` },
+  { key: 'heightCm', label: 'Taille', short: 'Taille', unit: 'cm', min: 30, max: 110, step: 0.5, start: 50, major: 5, fmt: (v) => `${fr(v, 1)} cm`, fmtDelta: (v) => `${fr(v, 1)} cm` },
+  { key: 'headCm', label: 'Périmètre crânien', short: 'Crâne', unit: 'cm', min: 25, max: 60, step: 0.1, start: 35, major: 1, fmt: (v) => `${fr(v, 1)} cm`, fmtDelta: (v) => `${fr(v, 1)} cm` },
 ]
 
 export const liveMeasures = (m: Record<string, Measure>): Measure[] =>
