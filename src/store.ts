@@ -118,6 +118,25 @@ export const login = async (p: Profile): Promise<void> => {
   await syncNow()
 }
 
+/**
+ * Relie ce téléphone au dépôt GitHub privé (ou change de dépôt / de jeton) depuis les Réglages.
+ * Tout ce qui est déjà sur le téléphone est marqué « à envoyer » pour rejoindre le dépôt.
+ */
+export const connectGithub = async (owner: string, repo: string, token: string): Promise<void> => {
+  const p: Profile = { name: state.profile?.name ?? '', owner, repo, token }
+  await checkRepo(p)
+  const files = new Set<string>([...state.dirty, 'settings.json', ...Object.values(state.feeds).map(fileOf)])
+  if (Object.keys(state.measures).length) files.add('growth.json')
+  set({ profile: p, shas: {}, dirty: [...files] })
+  await syncNow()
+}
+
+/** Repasse en mode local : les données restent sur le téléphone, plus rien n'est envoyé. */
+export const disconnectGithub = () => {
+  if (!state.profile) return
+  set({ profile: { ...state.profile, owner: '', repo: '', token: '' }, shas: {}, sync: { status: 'idle', lastAt: null, error: null } })
+}
+
 /** Remplace la liste des rappels (minutes avant le biberon, pas de 5, 6 au plus). Mémorisée sur ce téléphone. */
 export const setReminders = (list: number[]) => set({ reminders: cleanReminders(list) })
 

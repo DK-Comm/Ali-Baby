@@ -4,7 +4,7 @@ import { exportXlsx } from '../exportXlsx'
 import { liveMeasures } from '../growth/model'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
-import { logout, resetData, saveSettings, setReminders, State, syncNow } from '../store'
+import { connectGithub, disconnectGithub, logout, resetData, saveSettings, setReminders, State, syncNow } from '../store'
 
 export function SettingsPage({ s }: { s: State }) {
   const st = s.settings
@@ -17,6 +17,28 @@ export function SettingsPage({ s }: { s: State }) {
   const sorted = liveFeeds(s.feeds)
   const setSheetUrl = (url: string) => saveSettings({ sheetUrl: url.trim(), sheetKey: st.sheetKey || `${newId()}-${newId()}` })
   const [reset, setReset] = useState<0 | 1 | 2>(0)
+  const linked = !!s.profile?.token
+  const [ghRepo, setGhRepo] = useState(linked ? `${s.profile!.owner}/${s.profile!.repo}` : 'DK-Comm/ali-baby-data')
+  const [ghToken, setGhToken] = useState('')
+  const [ghBusy, setGhBusy] = useState(false)
+  const [ghMsg, setGhMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const connect = async () => {
+    setGhMsg(null)
+    const [owner, repo] = ghRepo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '').split('/')
+    const token = ghToken.trim() || s.profile?.token || ''
+    if (!owner || !repo) return setGhMsg({ ok: false, text: 'Indique le dépôt sous la forme propriétaire/nom.' })
+    if (!token) return setGhMsg({ ok: false, text: 'Colle le jeton d’accès GitHub.' })
+    setGhBusy(true)
+    try {
+      await connectGithub(owner, repo, token)
+      setGhToken('')
+      setGhMsg({ ok: true, text: `Connecté à ${owner}/${repo}. Les données de ce téléphone sont synchronisées.` })
+    } catch (e) {
+      setGhMsg({ ok: false, text: (e as Error).message })
+    } finally {
+      setGhBusy(false)
+    }
+  }
   const nMeasures = liveMeasures(s.measures).length
   const lastWeight = [...liveMeasures(s.measures)].reverse().find((m) => m.weightG) ?? null
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0))
@@ -148,14 +170,40 @@ export function SettingsPage({ s }: { s: State }) {
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <h2>Compte et synchronisation</h2>
-        <div className="muted">Connecté : <b style={{ color: 'var(--text)' }}>{s.profile?.name}</b>{s.profile?.token ? ` · ${s.profile.owner}/${s.profile.repo}` : ' · mode local, sans partage'}</div>
-        {s.sync.lastAt && <div className="muted">Dernière synchro : {new Date(s.sync.lastAt).toLocaleString('fr-FR')}</div>}
-        {s.sync.error && <div className="note err">{s.sync.error}</div>}
-        <div className="row">
-          {s.profile?.token && <button className="btn grow" onClick={() => void syncNow()}>Synchroniser</button>}
-          <button className="btn danger grow" onClick={() => confirm('Se déconnecter ? Les données restent sur ce téléphone.') && logout()}>Changer d’utilisateur</button>
+        <h2>Partage GitHub</h2>
+        <div className="row" style={{ gap: 8 }}>
+          <span className={`dot ${linked ? (s.sync.status === 'error' ? 'err' : s.sync.status === 'offline' ? 'off' : '') : 'off'}`} />
+          <span>
+            {linked ? <>Relié à <b>{s.profile!.owner}/{s.profile!.repo}</b></> : <>Mode local : les données restent sur ce téléphone, <b>sans partage</b>.</>}
+          </span>
         </div>
+        {linked && s.sync.lastAt && <div className="muted">Dernière synchro : {new Date(s.sync.lastAt).toLocaleString('fr-FR')}</div>}
+        {linked && s.sync.error && <div className="note err">{s.sync.error}</div>}
+        <label className="field">
+          <span>Dépôt GitHub privé des données (propriétaire/nom)</span>
+          <input className="input" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={ghRepo} onChange={(e) => setGhRepo(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Jeton d’accès GitHub{linked ? ' (laisser vide pour garder le jeton actuel)' : ''}</span>
+          <input className="input" type="password" autoComplete="off" placeholder={linked ? '•••••••• jeton enregistré' : 'github_pat_…'} value={ghToken} onChange={(e) => setGhToken(e.target.value)} />
+        </label>
+        <div className="muted">Le jeton reste sur ce téléphone. À créer sur GitHub → Settings → Developer settings → Fine-grained tokens, limité à ce seul dépôt, permission « Contents : Read and write ». Chaque parent crée le sien.</div>
+        {ghMsg && <div className={`note${ghMsg.ok ? '' : ' err'}`}>{ghMsg.text}</div>}
+        <div className="row">
+          <button className="btn primary grow" disabled={ghBusy} onClick={() => void connect()}>{ghBusy ? 'Connexion…' : linked ? 'Mettre à jour' : 'Connecter'}</button>
+          {linked && <button className="btn grow" onClick={() => void syncNow()}>Synchroniser</button>}
+        </div>
+        {linked && (
+          <button className="btn danger" onClick={() => { if (confirm('Repasser en mode local ? Les données restent sur ce téléphone mais ne seront plus partagées.')) { disconnectGithub(); setGhMsg(null) } }}>
+            Déconnecter GitHub
+          </button>
+        )}
+      </div>
+
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <h2>Utilisateur</h2>
+        <div className="muted">Saisies enregistrées au nom de <b style={{ color: 'var(--text)' }}>{s.profile?.name}</b>.</div>
+        <button className="btn danger" onClick={() => confirm('Changer d’utilisateur ? Les données restent sur ce téléphone.') && logout()}>Changer d’utilisateur</button>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
