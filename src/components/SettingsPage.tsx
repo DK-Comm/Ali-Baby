@@ -1,4 +1,4 @@
-import { ageDays, DEFAULT_DOSE_TABLE, DoseStep, fmtAge, recommendedMl } from '../model'
+import { DEFAULT_DOSE_TABLE, DoseStep, fmtAgeExact, recommendedMl } from '../model'
 import { useEffect, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
 import { liveMeasures } from '../growth/model'
@@ -32,7 +32,11 @@ export function SettingsPage({ s }: { s: State }) {
           <span>Date de naissance</span>
           <input className="input" type="date" max={now.toISOString().slice(0, 10)} value={st.birthDate} onChange={(e) => saveSettings({ birthDate: e.target.value })} />
         </label>
-        {st.birthDate && <div className="muted">Âge : {fmtAge(ageDays(st.birthDate, now))}</div>}
+        <label className="field">
+          <span>Heure de naissance (pour l’âge à la minute près)</span>
+          <input className="input" type="time" value={st.birthTime} onChange={(e) => saveSettings({ birthTime: e.target.value })} />
+        </label>
+        {st.birthDate && <div className="muted">Âge : {fmtAgeExact(st.birthDate, st.birthTime, now)}</div>}
         <div className="field">
           <span>Sexe (pour les courbes de croissance OMS)</span>
           <div className="seg" role="radiogroup" aria-label="Sexe">

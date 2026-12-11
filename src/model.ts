@@ -39,6 +39,7 @@ export interface DoseStep {
 export interface Settings {
   babyName: string
   birthDate: string // YYYY-MM-DD, '' si non renseignée
+  birthTime: string // HH:MM, '' si non renseignée
   sex: '' | 'M' | 'F' // sert aux courbes de croissance OMS, distinctes pour filles et garçons
   intervalMin: number
   doseMode: 'age' | 'poids'
@@ -69,6 +70,7 @@ export const DEFAULT_DOSE_TABLE: DoseStep[] = [
 export const DEFAULT_SETTINGS: Settings = {
   babyName: '',
   birthDate: '',
+  birthTime: '',
   sex: '',
   intervalMin: 180,
   doseMode: 'age',
@@ -116,6 +118,48 @@ export const fmtAge = (days: number | null): string => {
   const months = Math.floor(days / 30.44)
   const rest = Math.round(days - months * 30.44)
   return rest > 0 ? `${months} mois ${rest} j` : `${months} mois`
+}
+
+/**
+ * Âge exact : années, mois, semaines, jours, puis heures et minutes si l'heure de naissance est connue.
+ * Les unités nulles sont omises : « 1 an, 1 semaine, 3 jours, 5 h et 35 min ».
+ */
+export const fmtAgeExact = (birthDate: string, birthTime: string, at: Date): string => {
+  if (!birthDate) return ''
+  const [y, m, d] = birthDate.split('-').map(Number)
+  const timed = /^\d\d:\d\d$/.test(birthTime)
+  const [hh, mm] = timed ? birthTime.split(':').map(Number) : [0, 0]
+  const birth = new Date(y, m - 1, d, hh, mm)
+  if (isNaN(birth.getTime()) || at < birth) return ''
+  // Années et mois en calendaire (le 31 d'un mois court retombe sur le dernier jour du mois).
+  const plus = (months: number) => {
+    const t = new Date(y, m - 1 + months, 1, hh, mm)
+    t.setDate(Math.min(d, new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate()))
+    return t
+  }
+  let months = (at.getFullYear() - y) * 12 + at.getMonth() - (m - 1)
+  if (plus(months) > at) months--
+  const anchor = plus(months)
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  let days: number
+  let mins = 0
+  if (timed) {
+    days = Math.round((startOf(at) - startOf(anchor)) / 86400000)
+    const sameClock = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + days, hh, mm)
+    if (sameClock > at) days--
+    mins = Math.floor((at.getTime() - new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + days, hh, mm).getTime()) / 60000)
+  } else days = Math.round((startOf(at) - startOf(anchor)) / 86400000)
+  const pl = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
+  const parts = [
+    Math.floor(months / 12) && pl(Math.floor(months / 12), 'an', 'ans'),
+    months % 12 && `${months % 12} mois`,
+    Math.floor(days / 7) && pl(Math.floor(days / 7), 'semaine', 'semaines'),
+    days % 7 && pl(days % 7, 'jour', 'jours'),
+    timed && Math.floor(mins / 60) && `${Math.floor(mins / 60)} h`,
+    timed && mins % 60 && `${mins % 60} min`,
+  ].filter(Boolean) as string[]
+  if (!parts.length) return timed ? 'né à l’instant' : 'né aujourd’hui'
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}` : parts[0]
 }
 
 /** Dose quotidienne recommandée (ml / 24 h) à une date donnée, ou null si non calculable. */

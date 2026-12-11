@@ -1,4 +1,4 @@
-import { ageDays, bottlesOf, breastSecs, dayKey, Feed, fmtAge, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
+import { bottlesOf, breastSecs, dayKey, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
 import { setHomeOrder, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
@@ -70,7 +70,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const nextAt = last ? new Date(new Date(last.ts).getTime() + s.settings.intervalMin * 60000) : null
   const diffMin = nextAt ? Math.round((nextAt.getTime() - now.getTime()) / 60000) : 0
   const pred = predictNext(sorted, s.settings, nextAt && nextAt > now ? nextAt : now)
-  const age = ageDays(s.settings.birthDate, now)
+  const age = fmtAgeExact(s.settings.birthDate, s.settings.birthTime, now)
   const vitD = rows.some((r) => r.vitD)
   const wasteMap = wasteByDay(sorted)
   const wasteToday = wasteMap.get(today) ?? 0
@@ -165,7 +165,8 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
       <div className="topbar">
         <div>
           <h1>{s.settings.babyName || 'Ali-Baby'}</h1>
-          <div className="sub">{[fmtAge(age), dateLabel].filter(Boolean).join(' · ')}</div>
+          {age && <div className="age">{age}</div>}
+          <div className="sub">{dateLabel}</div>
         </div>
         <div className="row" style={{ gap: 8 }}>
           <SyncChip s={s} />

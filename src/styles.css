@@ -286,3 +286,4 @@ button.lead { width: 100%; text-align: left; }
 .sortable.sorting .sort-card:not(.dragging) { outline: 1.5px dashed var(--line); outline-offset: -1px; }
 .grip { position: absolute; top: 8px; right: 6px; width: 32px; height: 32px; display: grid; place-items: center; color: var(--text-2); opacity: 0.45; touch-action: none; cursor: grab; }
 .sort-card > h2, .sort-card > .row.between { padding-right: 30px; }
+.topbar .age { color: var(--text); font-size: 13.5px; font-weight: 600; margin-top: 2px; }

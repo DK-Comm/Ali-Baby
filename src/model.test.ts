@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hhmm } from './model'
+import { hhmm, fmtAgeExact } from './model'
 import {
   DEFAULT_SETTINGS, Feed, breastSecs, isActive, isOpen, mergeFeeds, stopBreast, tapBreast, nextFeedAt, withBottles, predictNext, recommendedMl, rowsForDay, wasteMl,
 } from './model'
@@ -117,5 +117,21 @@ describe('rappels du prochain biberon', () => {
   })
   it('ne programme pas les rappels déjà passés', () => {
     expect(planReminders(feedAt, [15, 10, 5, 0], '', new Date('2026-12-11T16:52')).map((r) => hhmm(r.at))).toEqual(['16:55', '17:00'])
+  })
+})
+
+describe('âge exact', () => {
+  it('décompose en années, semaines, jours, heures et minutes', () => {
+    expect(fmtAgeExact('2025-12-01', '08:00', new Date(2026, 11, 11, 13, 35))).toBe('1 an, 1 semaine, 3 jours, 5 h et 35 min')
+  })
+  it('emprunte un jour quand l’heure de naissance n’est pas encore passée', () => {
+    expect(fmtAgeExact('2026-11-20', '18:30', new Date(2026, 11, 11, 9, 0))).toBe('2 semaines, 6 jours, 14 h et 30 min')
+  })
+  it('gère les mois et les fins de mois', () => {
+    expect(fmtAgeExact('2026-08-31', '10:00', new Date(2026, 9, 2, 10, 5))).toBe('1 mois, 2 jours et 5 min')
+  })
+  it('sans heure de naissance : jours seulement', () => {
+    expect(fmtAgeExact('2026-11-18', '', new Date(2026, 11, 11, 9, 0))).toBe('3 semaines et 2 jours')
+    expect(fmtAgeExact('', '', new Date())).toBe('')
   })
 })
