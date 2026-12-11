@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addDays, dayKey, dayStart, dayTotals, Feed, fmtDuration, predictNext, recommendedMl, rowsForDay, wasteMl } from '../model'
+import { addDays, dayKey, dayStart, dayTotals, Feed, fmtDuration, hhmm, isOpen, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
 import { State } from '../store'
 import { BarChart, BarItem, DayChart } from './Charts'
 
@@ -57,6 +57,15 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
   const avgLaps = laps.length ? laps.reduce((a, b) => a + b, 0) / laps.length : null
   const waste = wasteMl(inRange)
   const wasteAll = wasteMl(sorted).wasted
+
+  // Lait non bu : par jour sur la période, ou par session quand on regarde une seule journée.
+  const wasteDay = wasteByDay(sorted)
+  const wasteItems: BarItem[] =
+    range === 'jour'
+      ? rowsForDay(sorted, day, s.settings.intervalMin)
+          .filter((r) => r.preparedMl && !isOpen(r))
+          .map((r) => ({ key: r.id, label: hhmm(r.ts), value: (r.preparedMl ?? 0) - r.bottleMl, tip: `${hhmm(r.ts)} · ${(r.preparedMl ?? 0) - r.bottleMl} ml non bus sur ${r.preparedMl} préparés` }))
+      : items.map((it) => ({ key: it.key, label: it.label, value: wasteDay.get(it.key) ?? 0, dim: it.dim, tip: `${it.tip.split(' · ')[0]} · ${wasteDay.get(it.key) ?? 0} ml non bus` }))
 
   // Profil horaire : ml moyens par biberon selon la tranche de 3 h.
   const buckets = SLOTS.map(() => ({ sum: 0, n: 0 }))
@@ -119,6 +128,14 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
             {waste.tracked ? `${Math.round((waste.wasted / waste.prepared) * 100)} % du préparé sur la période` : 'Aucun biberon terminé sur la période'}
             <br />Cumul depuis le début : <b style={{ color: 'var(--text)' }}>{wasteAll} ml</b>
           </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2>Lait non bu {range === 'jour' ? 'par session' : 'par jour'}</h2>
+        <BarChart items={wasteItems} height={130} />
+        <div className="muted" style={{ marginTop: 6 }}>
+          {waste.wasted} ml sur la période · {wasteAll} ml depuis le début
         </div>
       </div>
 
