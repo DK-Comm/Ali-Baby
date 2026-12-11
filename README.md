@@ -9,7 +9,7 @@ Application Android de suivi des biberons d'un nouveau-né, partagée entre les 
 - **Deux curseurs dans le même biberon**, 0 à 300 ml par pas de 5 ml : quantité préparée, puis niveau restant. Bu = préparé − reste.
 - **Compléments** : plusieurs biberons dans une même session (pics de croissance), sans décaler l'alarme.
 - **Sein** : un chrono par côté (gauche, droit) affiché en temps réel, début / fin d'un appui ; molettes pour corriger.
-- **Cases** urine, selle, vitamine D, nombril ; **température** si relevée ; **observations** au clavier ou dictées.
+- **Cases** urine, selle, vitamine D, nombril, **température** et **observation dictée** directement dans le bandeau pendant la session ; fiche complète pour le reste.
 - **Calculs automatiques** : laps réel depuis le biberon précédent, cumul du jour, prochain biberon (heure + intervalle réglable, 3 h par défaut).
 - **Dose quotidienne recommandée** recalculée selon l'âge (date de naissance) ou le poids ; paliers modifiables.
 - **Rappels** du prochain biberon : 15, 10, 5 min avant et à l'heure par défaut ; liste modifiable par téléphone (ajout, suppression, pas de 5 min), annulée et reprogrammée à chaque nouvelle saisie.
@@ -17,7 +17,7 @@ Application Android de suivi des biberons d'un nouveau-né, partagée entre les 
 - **Prévision** de la quantité à préparer et suivi du lait jeté (préparé − bu).
 - **Journal** en cartes de session, une ligne par biberon, avec « Saisi par ».
 - **Tableur Google rempli automatiquement** après chaque saisie (sauvegarde .xlsx possible dans Réglages).
-- **Croissance (silo « Poids »)** : poids, taille et périmètre crânien saisis sur une réglette, courbes et prise de poids par jour ; code dans `src/growth/`, données dans `data/growth.json`.
+- **Croissance (silo « Poids »)** : poids, taille et périmètre crânien saisis sur une réglette, courbes avec percentiles OMS (P3 à P97, filles / garçons) et prise de poids par jour ; code dans `src/growth/`, données dans `data/growth.json`.
 - **Lait non bu** : par biberon, par jour et en cumul.
 
 ## Partage des données
@@ -60,3 +60,7 @@ npm run android  # build web + synchronisation du projet Android
 ```
 
 Pile technique : React, Vite, TypeScript, Capacitor 8.
+
+## Sources
+
+Courbes de croissance : normes OMS (Child Growth Standards), paramètres L, M, S repris du paquet `pygrowup` (UNICEF, licence BSD) et embarqués dans `src/growth/who.ts`.

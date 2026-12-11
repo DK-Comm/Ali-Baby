@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Bottle, bottlesOf, breastSecs, EXTRA_ML, Feed, fmtClock, hhmm, isActive, predictNext, Side, stopBreast, tapBreast, withBottles } from '../model'
+import { dictate } from '../speech'
 import { blankFeed, saveFeed, State } from '../store'
 import { BottleSlider } from './BottleSlider'
 
@@ -14,6 +15,12 @@ interface Props {
 }
 
 const RECENT_MS = 3600000
+const QUICK: { key: 'urine' | 'stool' | 'vitD' | 'navel'; label: string }[] = [
+  { key: 'urine', label: 'Urine' },
+  { key: 'stool', label: 'Selle' },
+  { key: 'vitD', label: 'Vit. D' },
+  { key: 'navel', label: 'Nombril' },
+]
 const newBottle = (preparedMl: number): Bottle => ({ preparedMl, drunkMl: null, ts: new Date().toISOString() })
 
 /** Deux chronos, sein gauche et sein droit : un appui démarre un côté (et arrête l'autre), un second l'arrête. */
@@ -114,8 +121,49 @@ function Ongoing({ feed, idx, onDetails }: { feed: Feed; idx: number; onDetails:
     onDetails(saved)
   }
 
+  const [rec, setRec] = useState(false)
+  const [tempOpen, setTempOpen] = useState(false)
+  const setTemp = (v: number | null) => saveFeed({ ...feed, tempC: v == null ? null : Math.round(Math.min(42, Math.max(34, v)) * 10) / 10 })
+  const tempTxt = feed.tempC != null ? `${feed.tempC.toFixed(1).replace('.', ',')} °C` : null
+  const toggle = (k: 'urine' | 'stool' | 'vitD' | 'navel') => saveFeed({ ...feed, [k]: !feed[k] })
+  const note = async () => {
+    setRec(true)
+    try {
+      const text = await dictate()
+      if (text) saveFeed({ ...feed, notes: feed.notes ? `${feed.notes.trimEnd()} ${text}` : text })
+    } catch {
+      onDetails(feed) // dictée indisponible : on ouvre la fiche pour taper l'observation
+    } finally {
+      setRec(false)
+    }
+  }
+
   return (
-    <div className="dock on">
+    <div className="dock on col">
+      <div className="quick" role="group" aria-label="Cases de la session">
+        {QUICK.map((q) => (
+          <button key={q.key} role="checkbox" aria-checked={feed[q.key]} className={`qchip${feed[q.key] ? ' on' : ''}`} onClick={() => toggle(q.key)}>{q.label}</button>
+        ))}
+        <button className={`qchip${feed.notes ? ' on' : ''}${rec ? ' rec' : ''}`} aria-label="Dicter une observation" disabled={rec} onClick={note}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+          Note
+        </button>
+        <button className={`qchip${feed.tempC != null ? ' on' : ''}`} aria-expanded={tempOpen} onClick={() => { if (feed.tempC == null) setTemp(37); setTempOpen(!tempOpen) }}>
+          {tempTxt ?? 'Temp.'}
+        </button>
+      </div>
+      {tempOpen && (
+        <div className="row between temp-row">
+          <button className="btn" onClick={() => { setTemp(null); setTempOpen(false) }}>Effacer</button>
+          <span className="row" style={{ gap: 10 }}>
+            <button className="step sm" aria-label="Température moins 0,1" onClick={() => setTemp((feed.tempC ?? 37) - 0.1)}>−</button>
+            <b className="num" style={{ fontSize: 22, minWidth: 86, textAlign: 'center' }}>{tempTxt ?? '—'}</b>
+            <button className="step sm" aria-label="Température plus 0,1" onClick={() => setTemp((feed.tempC ?? 37) + 0.1)}>+</button>
+          </span>
+          <button className="btn primary" onClick={() => setTempOpen(false)}>OK</button>
+        </div>
+      )}
+      <div className="dock-main">
       {bottle ? (
         <BottleSlider size="dock" prepared={prepared} rest={r} onPrepared={setPrepared} onRest={setRest} />
       ) : (
@@ -142,6 +190,7 @@ function Ongoing({ feed, idx, onDetails }: { feed: Feed; idx: number; onDetails:
           <button className="btn" onClick={() => onDetails(feed)}>Détails</button>
         </div>
         <button className="cta" onClick={finish}>✓ Terminer</button>
+      </div>
       </div>
     </div>
   )

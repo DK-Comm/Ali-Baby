@@ -39,6 +39,7 @@ export interface DoseStep {
 export interface Settings {
   babyName: string
   birthDate: string // YYYY-MM-DD, '' si non renseignée
+  sex: '' | 'M' | 'F' // sert aux courbes de croissance OMS, distinctes pour filles et garçons
   intervalMin: number
   doseMode: 'age' | 'poids'
   weightG: number | null
@@ -68,6 +69,7 @@ export const DEFAULT_DOSE_TABLE: DoseStep[] = [
 export const DEFAULT_SETTINGS: Settings = {
   babyName: '',
   birthDate: '',
+  sex: '',
   intervalMin: 180,
   doseMode: 'age',
   weightG: null,

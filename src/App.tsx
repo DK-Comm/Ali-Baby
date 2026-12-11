@@ -87,7 +87,7 @@ export default function App() {
       {tab === 'home' && <Home s={s} sorted={sorted} now={now} onEdit={openEdit} goSettings={() => setTab('settings')} />}
       {tab === 'journal' && <Journal s={s} sorted={sorted} onEdit={openEdit} />}
       {tab === 'stats' && <Stats s={s} sorted={sorted} now={now} />}
-      {tab === 'growth' && <Growth s={s} />}
+      {tab === 'growth' && <Growth s={s} goSettings={() => setTab('settings')} />}
       {tab === 'settings' && <SettingsPage s={s} />}
       {tab === 'home' && !sheet && <Dock s={s} sorted={sorted} now={now} onStart={start} onDetails={openEdit} />}
       <nav className="nav">

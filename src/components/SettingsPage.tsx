@@ -33,6 +33,13 @@ export function SettingsPage({ s }: { s: State }) {
           <input className="input" type="date" max={now.toISOString().slice(0, 10)} value={st.birthDate} onChange={(e) => saveSettings({ birthDate: e.target.value })} />
         </label>
         {st.birthDate && <div className="muted">Âge : {fmtAge(ageDays(st.birthDate, now))}</div>}
+        <div className="field">
+          <span>Sexe (pour les courbes de croissance OMS)</span>
+          <div className="seg" role="radiogroup" aria-label="Sexe">
+            <button role="radio" aria-checked={st.sex === 'F'} className={st.sex === 'F' ? 'on' : ''} onClick={() => saveSettings({ sex: 'F' })}>Fille</button>
+            <button role="radio" aria-checked={st.sex === 'M'} className={st.sex === 'M' ? 'on' : ''} onClick={() => saveSettings({ sex: 'M' })}>Garçon</button>
+          </div>
+        </div>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

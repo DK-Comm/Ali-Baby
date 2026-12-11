@@ -3,57 +3,118 @@ import { dayKey, newId } from '../model'
 import { deleteMeasure, saveMeasure, State } from '../store'
 import { liveMeasures, Measure, Metric, MetricKey, METRICS, Point, series, trend } from './model'
 import { Ruler } from './Ruler'
+import { PERCENTILES, percentileOf, Sex, valueAt, WHO, zScore } from './who'
 
 const W = 340
-const H = 120
 const frDate = (d: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) =>
   new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', opts)
 
-/** Courbe d'une mesure dans le temps (une série). */
-function Curve({ pts, metric }: { pts: Point[]; metric: Metric }) {
+const ageOf = (birth: string, date: string) => Math.round((new Date(`${date}T12:00:00`).getTime() - new Date(`${birth}T12:00:00`).getTime()) / 86400000)
+
+/**
+ * Courbe d'une mesure. Avec date de naissance et sexe : axe en âge, et percentiles OMS (P3 à P97) en repère.
+ * Sinon : simple courbe dans le temps.
+ */
+function Curve({ pts, metric, birth, sex }: { pts: Point[]; metric: Metric; birth: string; sex: Sex | '' }) {
   const ref = useRef<HTMLDivElement>(null)
   const [hot, setHot] = useState<number | null>(null)
-  if (pts.length < 2) return <div className="muted">{pts.length ? 'La courbe apparaît à partir de deux mesures.' : 'Aucune mesure pour l’instant.'}</div>
-  const t = (d: string) => new Date(`${d}T12:00:00`).getTime()
-  const t0 = t(pts[0].date)
-  const t1 = t(pts[pts.length - 1].date)
-  const vals = pts.map((p) => p.value)
-  const pad = (Math.max(...vals) - Math.min(...vals)) * 0.15 || metric.step * 5
-  const lo = Math.min(...vals) - pad
-  const hi = Math.max(...vals) + pad
-  const x = (d: string) => 34 + ((t(d) - t0) / (t1 - t0 || 1)) * (W - 34 - 44)
-  const y = (v: number) => H - 22 - ((v - lo) / (hi - lo)) * (H - 22 - 14)
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date)} ${y(p.value)}`).join('')
+  const table = birth && sex ? WHO[metric.key][sex] : null
+  const scale = metric.key === 'weightG' ? 1000 : 1 // tables OMS en kg, mesures en g
+  if (!table && pts.length < 2)
+    return <div className="muted">{pts.length ? 'La courbe apparaît à partir de deux mesures.' : 'Aucune mesure pour l’instant.'}</div>
+
+  const H = table ? 190 : 120
+  const L = 34
+  const R = W - 44
+  const T = 12
+  const B = H - 22
+  const dates = pts.map((p) => p.date)
+  const xv = (p: Point) => (table ? ageOf(birth, p.date) : new Date(`${p.date}T12:00:00`).getTime())
+  const xs = pts.map(xv)
+  const x0 = table ? 0 : Math.min(...xs)
+  const x1 = table ? Math.min(730, Math.max(60, (xs.length ? Math.max(...xs) : 0) + 21)) : Math.max(...xs)
+  const lines = table
+    ? PERCENTILES.map((pc) => {
+        const out: [number, number][] = []
+        for (let i = 0; i <= 40; i++) {
+          const d = x0 + ((x1 - x0) * i) / 40
+          const v = valueAt(table, d, pc.z)
+          if (v != null) out.push([d, v * scale])
+        }
+        return { ...pc, out }
+      })
+    : []
+  const all = [...pts.map((p) => p.value), ...lines.flatMap((l) => l.out.map((o) => o[1]))]
+  const span = Math.max(...all) - Math.min(...all)
+  const pad = table ? span * 0.04 : span * 0.15 || metric.step * 5
+  const lo = Math.min(...all) - pad
+  const hi = Math.max(...all) + pad
+  const x = (v: number) => L + ((v - x0) / (x1 - x0 || 1)) * (R - L)
+  const y = (v: number) => B - ((v - lo) / (hi - lo)) * (B - T)
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(xv(p))} ${y(p.value)}`).join('')
+  const axisVal = (v: number) => (metric.key === 'weightG' ? (v / 1000).toFixed(1).replace('.', ',') : String(Math.round(v)))
+  const yTicks = [lo + pad, (lo + hi) / 2, hi - pad]
+  const monthStep = x1 > 400 ? 6 : x1 > 200 ? 3 : 1
+  const xTicks: number[] = []
+  if (table) for (let m = 0; m * 30.4375 <= x1; m += monthStep) xTicks.push(m)
   const move = (e: React.PointerEvent) => {
+    if (!pts.length) return
     const r = ref.current!.getBoundingClientRect()
     const vx = ((e.clientX - r.left) / r.width) * W
     let best = 0
     pts.forEach((p, i) => {
-      if (Math.abs(x(p.date) - vx) < Math.abs(x(pts[best].date) - vx)) best = i
+      if (Math.abs(x(xv(p)) - vx) < Math.abs(x(xv(pts[best])) - vx)) best = i
     })
     setHot(best)
   }
   const k = ref.current ? ref.current.getBoundingClientRect().width / W : 1
   const last = pts[pts.length - 1]
+  const pct = (p: Point) => {
+    if (!table) return null
+    const z = zScore(table, ageOf(birth, p.date), p.value / scale)
+    return z == null ? null : Math.round(percentileOf(z))
+  }
   return (
     <div className="chart" ref={ref}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${metric.label} : ${pts.length} mesures, dernière ${metric.fmt(last.value)}`}>
-        {[lo + pad, hi - pad].map((v, i) => (
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${metric.label} : ${pts.length} mesures${table ? ', avec les percentiles OMS 3, 15, 50, 85 et 97' : ''}`}>
+        {yTicks.map((v, i) => (
           <g key={i}>
-            <line className="gridl" x1={34} x2={W - 44} y1={y(v)} y2={y(v)} />
-            <text className="axis" x={30} y={y(v) + 3.5} textAnchor="end">{metric.key === 'weightG' ? (v / 1000).toFixed(2).replace('.', ',') : Math.round(v * 10) / 10}</text>
+            <line className="gridl" x1={L} x2={R} y1={y(v)} y2={y(v)} />
+            <text className="axis" x={L - 4} y={y(v) + 3.5} textAnchor="end">{axisVal(v)}</text>
           </g>
         ))}
-        <text className="axis" x={34} y={H - 5} textAnchor="start">{frDate(pts[0].date)}</text>
-        <text className="axis" x={W - 44} y={H - 5} textAnchor="end">{frDate(last.date)}</text>
-        <path className="series" d={path} />
-        {pts.map((p, i) => <circle key={p.date} className="pt" cx={x(p.date)} cy={y(p.value)} r={hot === i ? 6 : 4} />)}
-        {hot == null && <text className="lbl" x={x(last.date) + 7} y={y(last.value) + 4}>{metric.fmt(last.value).replace(` ${metric.unit}`, '')}</text>}
-        <rect x={0} y={0} width={W} height={H - 18} fill="transparent" onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHot(null)} />
+        {table ? (
+          xTicks.map((m) => (
+            <text key={m} className="axis" x={x(m * 30.4375)} y={H - 6} textAnchor={m === 0 ? 'start' : 'middle'}>{m === 0 ? 'naiss.' : `${m} m`}</text>
+          ))
+        ) : (
+          <>
+            <text className="axis" x={L} y={H - 6} textAnchor="start">{frDate(dates[0])}</text>
+            <text className="axis" x={R} y={H - 6} textAnchor="end">{frDate(last.date)}</text>
+          </>
+        )}
+        {lines.map((l) => (
+          <g key={l.p}>
+            <path className={`who${l.p === 50 ? ' mid' : ''}`} d={l.out.map((o, i) => `${i ? 'L' : 'M'}${x(o[0])} ${y(o[1])}`).join('')} />
+            <text className="axis" x={R + 4} y={y(l.out[l.out.length - 1][1]) + 3.5}>P{l.p}</text>
+          </g>
+        ))}
+        {pts.length > 1 && <path className="series" d={path} />}
+        {pts.map((p, i) => <circle key={p.date} className="pt" cx={x(xv(p))} cy={y(p.value)} r={hot === i ? 6 : 4} />)}
+        {!table && hot == null && pts.length > 0 && (
+          <text className="lbl" x={x(xv(last)) + 7} y={y(last.value) + 4}>{metric.fmt(last.value).replace(` ${metric.unit}`, '')}</text>
+        )}
+        <rect x={0} y={0} width={W} height={B} fill="transparent" onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHot(null)} />
       </svg>
       {hot != null && (
-        <div className="tip" style={{ left: Math.min(Math.max(x(pts[hot].date) * k, 70), W * k - 70), top: y(pts[hot].value) * k - 8 }}>
-          {frDate(pts[hot].date)} · {metric.fmt(pts[hot].value)}
+        <div className="tip" style={{ left: Math.min(Math.max(x(xv(pts[hot])) * k, 80), W * k - 80), top: y(pts[hot].value) * k - 8 }}>
+          {frDate(pts[hot].date)} · {metric.fmt(pts[hot].value)}{pct(pts[hot]) != null ? ` · P${pct(pts[hot])}` : ''}
+        </div>
+      )}
+      {table && (
+        <div className="legend">
+          <span><i />{metric.short.toLowerCase()} mesuré</span>
+          <span><i className="ref" />percentiles OMS ({sex === 'F' ? 'filles' : 'garçons'})</span>
         </div>
       )}
     </div>
@@ -98,8 +159,10 @@ function Entry({ s, sorted }: { s: State; sorted: Measure[] }) {
   )
 }
 
-export function Growth({ s }: { s: State }) {
+export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) {
   const sorted = liveMeasures(s.measures)
+  const { birthDate, sex } = s.settings
+  const canRef = !!birthDate && !!sex
   const perDay = (m: Metric, v: number) => (m.key === 'weightG' ? `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))} g/jour` : `${v >= 0 ? '+' : '−'}${Math.abs(v * 7).toFixed(1).replace('.', ',')} cm/sem.`)
   return (
     <>
@@ -110,9 +173,15 @@ export function Growth({ s }: { s: State }) {
             <div className="sub">Poids, taille et périmètre crânien</div>
           </div>
         </div>
+        {!canRef && (
+          <button className="note" style={{ textAlign: 'left' }} onClick={goSettings}>
+            Pour afficher les courbes de référence OMS, renseigne {!birthDate ? 'la date de naissance' : ''}{!birthDate && !sex ? ' et ' : ''}{!sex ? 'le sexe' : ''} dans Réglages.
+          </button>
+        )}
         {METRICS.map((m) => {
           const pts = series(sorted, m.key)
           const t = trend(pts)
+          const z = t && canRef ? zScore(WHO[m.key][sex as Sex], ageOf(birthDate, t.last.date), m.key === 'weightG' ? t.last.value / 1000 : t.last.value) : null
           return (
             <div key={m.key} className="card">
               <h2>{m.label}</h2>
@@ -125,7 +194,8 @@ export function Growth({ s }: { s: State }) {
                   </div>
                 </div>
               )}
-              <Curve pts={pts} metric={m} />
+              {z != null && <div className="muted" style={{ marginBottom: 6 }}>Dernière mesure : {Math.round(percentileOf(z))}ᵉ percentile OMS</div>}
+              <Curve pts={pts} metric={m} birth={birthDate} sex={sex} />
             </div>
           )
         })}

@@ -31,3 +31,29 @@ describe('silo poids', () => {
     expect(t.rows[2]).toEqual(['2026-12-08', 8, 3510, 30, '', '', 'A'])
   })
 })
+
+import { lmsAt, percentileOf, valueAt, WHO, zScore } from './who'
+describe('courbes OMS', () => {
+  it('médianes publiées : garçon 3,3 kg à la naissance, 4,5 kg à 1 mois ; fille 49,1 cm', () => {
+    expect(valueAt(WHO.weightG.M, 0, 0)).toBeCloseTo(3.3464, 4)
+    expect(valueAt(WHO.weightG.M, 30.4375, 0)!).toBeGreaterThan(4.4)
+    expect(valueAt(WHO.weightG.M, 30.4375, 0)!).toBeLessThan(4.55)
+    expect(valueAt(WHO.heightCm.F, 0, 0)).toBeCloseTo(49.1477, 4)
+    expect(valueAt(WHO.headCm.M, 91, 0)).toBeCloseTo(40.5008, 3)
+  })
+  it('−2 et +2 écarts-types retombent sur les valeurs OMS (garçon, naissance : 2,5 et 4,4 kg)', () => {
+    expect(valueAt(WHO.weightG.M, 0, -2)!).toBeCloseTo(2.5, 1)
+    expect(valueAt(WHO.weightG.M, 0, 2)!).toBeCloseTo(4.4, 1)
+  })
+  it('écart réduit et percentile sont cohérents', () => {
+    const v = valueAt(WHO.weightG.F, 45, 1.03643)!
+    expect(zScore(WHO.weightG.F, 45, v)).toBeCloseTo(1.03643, 4)
+    expect(percentileOf(0)).toBeCloseTo(50, 3)
+    expect(percentileOf(1.03643)).toBeCloseTo(85, 1)
+    expect(percentileOf(-1.88079)).toBeCloseTo(3, 1)
+  })
+  it('hors de la plage 0–24 mois : pas de référence', () => {
+    expect(lmsAt(WHO.weightG.M, 800)).toBeNull()
+    expect(lmsAt(WHO.weightG.M, -1)).toBeNull()
+  })
+})

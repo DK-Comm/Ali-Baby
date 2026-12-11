@@ -262,3 +262,17 @@ button.lead { width: 100%; text-align: left; }
 .feed.measure { grid-template-columns: 84px 1fr auto; }
 .feed.measure .time { font-size: 14px; }
 .feed.measure .meta { white-space: normal; }
+
+/* Courbes OMS */
+.chart .who { fill: none; stroke: var(--text-2); stroke-width: 1; opacity: 0.45; }
+.chart .who.mid { opacity: 0.8; stroke-width: 1.3; }
+.legend i.ref { border-top: 1.3px solid var(--text-2); opacity: 0.8; }
+
+/* Bandeau : cases rapides de la session */
+.dock.col { flex-direction: column; align-items: stretch; gap: 10px; }
+.dock-main { display: flex; align-items: flex-end; gap: 12px; }
+.quick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.qchip { display: flex; align-items: center; justify-content: center; gap: 3px; padding: 11px 0; border-radius: 12px; background: var(--surface-2); font-size: 12px; white-space: nowrap; font-weight: 650; color: var(--text-2); border: 2px solid transparent; }
+.qchip svg { width: 15px; height: 15px; }
+.qchip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.qchip.rec { background: var(--crit); color: #fff; border-color: var(--crit); }
