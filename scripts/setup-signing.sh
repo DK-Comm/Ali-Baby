@@ -3,6 +3,7 @@
 # À lancer UNE fois, depuis un poste où `gh` est connecté :  ./scripts/setup-signing.sh
 # Sans cette clé, chaque nouvelle version de l'APK oblige à désinstaller la précédente.
 set -euo pipefail
+export MSYS_NO_PATHCONV=1 # Git Bash (Windows) : ne pas transformer "/CN=..." en chemin
 REPO="${1:-DK-Comm/Ali-Baby}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
