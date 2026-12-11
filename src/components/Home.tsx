@@ -101,13 +101,14 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           )}
           <div className="lead">
             <span className="muted">
-              Alarme {s.leadMin ? `${s.leadMin} min avant` : 'à l’heure'}
+              Préparation {s.leadMin ? `${s.leadMin} min avant` : 'à l’heure'}
               {nextAt ? ` · ${hhmm(new Date(nextAt.getTime() - s.leadMin * 60000))}` : ''}
             </span>
             <span className="row" style={{ gap: 6 }}>
               <button className="step sm" aria-label="Alarme 5 minutes plus tard" disabled={s.leadMin <= 0} onClick={() => setLeadMin(s.leadMin - 5)}>−</button>
               <button className="step sm" aria-label="Alarme 5 minutes plus tôt" disabled={s.leadMin >= 60} onClick={() => setLeadMin(s.leadMin + 5)}>+</button>
             </span>
+            {s.reminders && <span className="muted">Rappels : 15, 10, 5 min et à l’heure</span>}
           </div>
           {pred.prepareMl > 0 && (
             <div className="muted" style={{ marginTop: 8 }}>

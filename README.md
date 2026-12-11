@@ -13,7 +13,7 @@ Application Android de suivi des biberons d'un nouveau-né, partagée entre les 
 - **Cases** urine, selle, vitamine D, nombril ; **température** si relevée ; **observations** au clavier ou dictées.
 - **Calculs automatiques** : laps réel depuis le biberon précédent, cumul du jour, prochain biberon (heure + intervalle réglable, 3 h par défaut).
 - **Dose quotidienne recommandée** recalculée selon l'âge (date de naissance) ou le poids ; paliers modifiables.
-- **Alarme** du prochain biberon, annulée et reprogrammée à chaque nouvelle saisie.
+- **Notifications** du prochain biberon : rappels 15, 10 et 5 min avant puis à l'heure, plus l'alarme de préparation ; tout est annulé et reprogrammé à chaque nouvelle saisie.
 - **Graphiques** : cumul du jour sur l'accueil ; par jour, semaine, mois, tout ; profil horaire.
 - **Prévision** de la quantité à préparer et suivi du lait jeté (préparé − bu).
 - **Journal** en cartes de session, une ligne par biberon, avec « Saisi par ».

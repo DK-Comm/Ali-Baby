@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
-import { logout, saveSettings, setLeadMin, State, syncNow } from '../store'
+import { logout, saveSettings, setLeadMin, setReminders, State, syncNow } from '../store'
 
 export function SettingsPage({ s }: { s: State }) {
   const st = s.settings
@@ -58,6 +58,15 @@ export function SettingsPage({ s }: { s: State }) {
             <button className="step sm" aria-label="Avance plus 5 minutes" disabled={s.leadMin >= 60} onClick={() => setLeadMin(s.leadMin + 5)}>+</button>
           </span>
         </div>
+      </div>
+
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <h2>Rappels avant le biberon</h2>
+        <button role="checkbox" aria-checked={s.reminders} className={`check${s.reminders ? ' on' : ''}`} onClick={() => setReminders(!s.reminders)}>
+          <span className="box">✓</span>
+          4 notifications : 15, 10, 5 min avant, puis à l’heure
+        </button>
+        <div className="muted">Réglage propre à ce téléphone. L’alarme de préparation ({s.leadMin} min avant) sonne dans tous les cas.</div>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
