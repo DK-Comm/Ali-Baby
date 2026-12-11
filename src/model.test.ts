@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_SETTINGS, Feed, isOpen, mergeFeeds, nextFeedAt, withBottles, predictNext, recommendedMl, rowsForDay, wasteMl,
+  DEFAULT_SETTINGS, Feed, isActive, isOpen, mergeFeeds, stopBreast, nextFeedAt, withBottles, predictNext, recommendedMl, rowsForDay, wasteMl,
 } from './model'
 
 const feed = (ts: string, ml: number, extra: Partial<Feed> = {}): Feed => ({
@@ -87,5 +87,15 @@ describe('session à plusieurs biberons', () => {
     const open = withBottles(feed('2026-12-01T06:00', 0), [{ preparedMl: 90, drunkMl: null }])
     expect(isOpen(open)).toBe(true)
     expect(wasteMl([open]).tracked).toBe(0)
+  })
+})
+
+describe('chrono du sein', () => {
+  it('début puis fin : la durée s’ajoute au temps sein', () => {
+    const f = { ...feed('2026-12-01T03:00', 0), breastMin: 5, breastStart: new Date('2026-12-01T03:10').toISOString() }
+    expect(isActive(f)).toBe(true)
+    const done = stopBreast(f, new Date('2026-12-01T03:22:20'))
+    expect(done.breastMin).toBe(17)
+    expect(isActive(done)).toBe(false)
   })
 })

@@ -70,9 +70,7 @@ export default function App() {
   const start = (preparedMl: number) => {
     const at = new Date()
     setNow(at)
-    const feed = withBottles(blankFeed(at), preparedMl > 0 ? [{ preparedMl, drunkMl: null }] : [])
-    if (preparedMl > 0) saveFeed(feed)
-    else setSheet({ feed, isNew: true }) // tétée seule : on ouvre la saisie du temps sein
+    saveFeed(withBottles(blankFeed(at), preparedMl > 0 ? [{ preparedMl, drunkMl: null }] : []))
   }
   const openEdit = (f: Feed) => setSheet({ feed: getState().feeds[f.id] ?? f, isNew: false })
   const lapsFor = (f: Feed): number | null => {

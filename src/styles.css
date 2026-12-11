@@ -239,3 +239,7 @@ table.journal tr.dayrow td { background: none; font-weight: 700; padding-top: 16
 .step.sm { width: 38px; height: 38px; font-size: 20px; flex: none; }
 .step:disabled { opacity: 0.4; }
 .lead { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.btn.breast { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.btn.breast.run { background: var(--accent-soft); border: 2px solid var(--accent); padding: 9px 10px; }
+.btn.breast b { font-size: 17px; }
+.cta:disabled { opacity: 0.45; box-shadow: none; }

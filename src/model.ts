@@ -12,6 +12,7 @@ export interface Feed {
   ts: string // ISO — début du biberon / de la tétée
   author: string
   breastMin: number
+  breastStart?: string | null // chrono du sein en cours (heure de début), sinon absent
   bottles?: Bottle[] // biberon principal + compléments éventuels de la même session
   bottleMl: number // total bu sur la session (dérivé de bottles)
   preparedMl: number | null // total préparé sur la session (dérivé de bottles)
@@ -133,6 +134,16 @@ export const bottlesOf = (f: Feed): Bottle[] =>
 
 /** Session en cours : au moins un biberon dont la quantité bue n'est pas encore notée. */
 export const isOpen = (f: Feed): boolean => bottlesOf(f).some((b) => b.drunkMl == null)
+
+/** Session active : un biberon reste à noter, ou le chrono du sein tourne. */
+export const isActive = (f: Feed): boolean => isOpen(f) || !!f.breastStart
+
+/** Arrête le chrono du sein et ajoute la durée écoulée (au moins 1 min) au temps sein de la session. */
+export const stopBreast = (f: Feed, at: Date): Feed => {
+  if (!f.breastStart) return f
+  const min = Math.max(1, Math.round((at.getTime() - new Date(f.breastStart).getTime()) / 60000))
+  return { ...f, breastMin: Math.min(90, f.breastMin + min), breastStart: null }
+}
 
 /** Recalcule les totaux de la session à partir de ses biberons. */
 export const withBottles = (f: Feed, bottles: Bottle[]): Feed => ({
