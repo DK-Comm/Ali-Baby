@@ -1,4 +1,4 @@
-import { ageDays, bottlesOf, dayKey, Feed, fmtAge, fmtDuration, hhmm, isOpen, predictNext, recommendedMl, Row, rowsForDay } from '../model'
+import { ageDays, bottlesOf, dayKey, Feed, fmtAge, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
 import { State } from '../store'
 import { DayChart } from './Charts'
 
@@ -71,6 +71,9 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const pred = predictNext(sorted, s.settings, nextAt && nextAt > now ? nextAt : now)
   const age = ageDays(s.settings.birthDate, now)
   const vitD = rows.some((r) => r.vitD)
+  const wasteMap = wasteByDay(sorted)
+  const wasteToday = wasteMap.get(today) ?? 0
+  const wasteAll = [...wasteMap.values()].reduce((a, b) => a + b, 0)
   const dateLabel = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
@@ -115,6 +118,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
               <div className="muted">
                 {Math.round((total / reco) * 100)} % de la dose · {rows.length} biberon{rows.length > 1 ? 's' : ''}
               </div>
+              <div className="muted">Non bu : {wasteToday} ml · cumul {wasteAll} ml</div>
             </>
           ) : (
             <button className="btn ghost" style={{ padding: '8px 0', textAlign: 'left' }} onClick={goSettings}>

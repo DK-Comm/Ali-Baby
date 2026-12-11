@@ -56,6 +56,7 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
   })
   const avgLaps = laps.length ? laps.reduce((a, b) => a + b, 0) / laps.length : null
   const waste = wasteMl(inRange)
+  const wasteAll = wasteMl(sorted).wasted
 
   // Profil horaire : ml moyens par biberon selon la tranche de 3 h.
   const buckets = SLOTS.map(() => ({ sum: 0, n: 0 }))
@@ -112,10 +113,11 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
           </div>
         </div>
         <div className="card">
-          <h2>Lait jeté</h2>
+          <h2>Lait non bu</h2>
           <div className="big num">{waste.wasted} <small>ml</small></div>
           <div className="muted">
-            {waste.tracked ? `${Math.round((waste.wasted / waste.prepared) * 100)} % du préparé · ${waste.tracked} bib. suivis` : 'Renseigne « Préparé » à la saisie'}
+            {waste.tracked ? `${Math.round((waste.wasted / waste.prepared) * 100)} % du préparé sur la période` : 'Aucun biberon terminé sur la période'}
+            <br />Cumul depuis le début : <b style={{ color: 'var(--text)' }}>{wasteAll} ml</b>
           </div>
         </div>
       </div>

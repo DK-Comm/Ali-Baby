@@ -15,7 +15,9 @@ Application Android de suivi des biberons d'un nouveau-né, partagée entre les 
 - **Alarme** du prochain biberon, annulée et reprogrammée à chaque nouvelle saisie.
 - **Graphiques** : cumul du jour sur l'accueil ; par jour, semaine, mois, tout ; profil horaire.
 - **Prévision** de la quantité à préparer et suivi du lait jeté (préparé − bu).
-- **Journal** complet avec la colonne « Saisi par », export **.xlsx**.
+- **Journal** en cartes de session, une ligne par biberon, avec « Saisi par ».
+- **Tableur Google rempli automatiquement** après chaque saisie (sauvegarde .xlsx possible dans Réglages).
+- **Lait non bu** : par biberon, par jour et en cumul.
 
 ## Partage des données
 
@@ -26,6 +28,16 @@ Les données sont des fichiers JSON (`data/AAAA-MM.json`, `data/settings.json`) 
 3. Dans l'appli : prénom, `propriétaire/dépôt`, jeton.
 
 Les saisies hors ligne sont conservées sur le téléphone puis fusionnées au retour du réseau.
+
+## Relier le tableur Google
+
+À faire une fois, dans le tableur :
+
+1. Extensions → Apps Script, coller le contenu de `google-sheet/Code.gs`, enregistrer.
+2. Déployer → Nouveau déploiement → Application Web ; exécuter en tant que « Moi », accès « Tout le monde ».
+3. Copier l'URL (terminée par `/exec`) dans l'appli : Réglages → Tableur Google.
+
+L'appli réécrit alors les onglets `Ali-Baby` (une ligne par biberon) et `Synthèse par jour`. Le réglage est partagé avec l'autre parent via le dépôt de données.
 
 ## Obtenir l'APK
 

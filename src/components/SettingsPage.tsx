@@ -1,4 +1,8 @@
 import { ageDays, DEFAULT_DOSE_TABLE, DoseStep, fmtAge, recommendedMl } from '../model'
+import { useEffect, useState } from 'react'
+import { exportXlsx } from '../exportXlsx'
+import { liveFeeds, newId } from '../model'
+import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
 import { logout, saveSettings, State, syncNow } from '../store'
 
 export function SettingsPage({ s }: { s: State }) {
@@ -7,6 +11,10 @@ export function SettingsPage({ s }: { s: State }) {
   const reco = recommendedMl(st, now)
   const setStep = (i: number, patch: Partial<DoseStep>) =>
     saveSettings({ doseTable: st.doseTable.map((d, j) => (j === i ? { ...d, ...patch } : d)) })
+  const [sheet, setSheet] = useState(sheetStatus)
+  useEffect(() => onSheetStatus(() => setSheet(sheetStatus())), [])
+  const sorted = liveFeeds(s.feeds)
+  const setSheetUrl = (url: string) => saveSettings({ sheetUrl: url.trim(), sheetKey: st.sheetKey || `${newId()}-${newId()}` })
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0))
 
   return (
@@ -73,6 +81,26 @@ export function SettingsPage({ s }: { s: State }) {
           </>
         )}
         <div className="note">Repères indicatifs pour un allaitement au biberon exclusif. Ajuste les paliers selon les consignes de votre pédiatre ou sage-femme : ce sont elles qui font foi.</div>
+      </div>
+
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <h2>Tableur Google</h2>
+        <label className="field">
+          <span>URL de l’application Web du script (se termine par /exec)</span>
+          <input className="input" autoCapitalize="off" autoCorrect="off" placeholder="https://script.google.com/macros/s/…/exec" value={st.sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} />
+        </label>
+        <div className="muted">
+          Une fois reliée, l’appli remplit le tableur toute seule après chaque saisie. Ce réglage est partagé avec l’autre parent.
+        </div>
+        {st.sheetUrl && sheet.at && (
+          <div className={`note${sheet.ok ? '' : ' err'}`}>
+            {sheet.ok ? 'Dernier envoi' : 'Échec de l’envoi'} le {new Date(sheet.at).toLocaleString('fr-FR')} : {sheet.message}
+          </div>
+        )}
+        <div className="row">
+          {st.sheetUrl && <button className="btn grow" onClick={() => void pushSheet(sorted, st, true)}>Envoyer maintenant</button>}
+          <button className="btn grow" disabled={!sorted.length} onClick={() => void exportXlsx(sorted, st)}>Sauvegarde .xlsx</button>
+        </div>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

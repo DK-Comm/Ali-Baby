@@ -37,6 +37,8 @@ export interface Settings {
   doseMode: 'age' | 'poids'
   weightG: number | null
   doseTable: DoseStep[]
+  sheetUrl: string // URL du script Apps Script du tableur Google ('' = désactivé)
+  sheetKey: string // clé partagée avec le script
   updatedAt: string
 }
 
@@ -64,6 +66,8 @@ export const DEFAULT_SETTINGS: Settings = {
   doseMode: 'age',
   weightG: null,
   doseTable: DEFAULT_DOSE_TABLE,
+  sheetUrl: '',
+  sheetKey: '',
   updatedAt: '1970-01-01T00:00:00.000Z',
 }
 
@@ -261,6 +265,15 @@ export const wasteMl = (feeds: Feed[]): { wasted: number; prepared: number; trac
     wasted += Math.max(0, f.preparedMl - f.bottleMl)
   }
   return { wasted, prepared, tracked }
+}
+
+/** Lait non bu par jour (biberons terminés uniquement). */
+export const wasteByDay = (sorted: Feed[]): Map<string, number> => {
+  const m = new Map<string, number>()
+  for (const f of sorted)
+    for (const b of bottlesOf(f))
+      if (b.drunkMl != null) m.set(dayKey(f.ts), (m.get(dayKey(f.ts)) ?? 0) + b.preparedMl - b.drunkMl)
+  return m
 }
 
 /** Fusion par identifiant : la version la plus récente (updatedAt) gagne. */

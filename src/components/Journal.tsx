@@ -1,6 +1,4 @@
-import { useState } from 'react'
-import { exportXlsx } from '../exportXlsx'
-import { bottlesOf, dayKey, dayStart, Feed, fmtDuration, hhmm, isOpen, Row, rowsForDay } from '../model'
+import { bottlesOf, dayKey, dayStart, Feed, fmtDuration, hhmm, isOpen, Row, rowsForDay, wasteByDay } from '../model'
 import { State } from '../store'
 
 /** Une session = une carte. Chaque biberon de la session (principal + compléments) a sa propre ligne. */
@@ -65,27 +63,14 @@ function SessionCard({ r, onEdit }: { r: Row; onEdit: (f: Feed) => void }) {
 }
 
 export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdit: (f: Feed) => void }) {
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
   const days = [...new Set(sorted.map((f) => dayKey(f.ts)))].reverse()
-  const doExport = async () => {
-    setBusy(true)
-    setErr('')
-    try {
-      await exportXlsx(sorted, s.settings)
-    } catch (e) {
-      setErr((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
+  const waste = wasteByDay(sorted)
   return (
     <div className="page">
       <div className="topbar">
         <h1>Journal</h1>
-        <button className="btn primary" onClick={doExport} disabled={busy || !sorted.length}>Exporter .xlsx</button>
+        <span className="chip">{s.settings.sheetUrl ? 'Tableur Google : envoi auto' : 'Tableur Google : à relier dans Réglages'}</span>
       </div>
-      {err && <div className="note err">{err}</div>}
       {days.length === 0 && <div className="card muted">Aucune donnée pour l’instant.</div>}
       {days.map((d) => {
         const rows = rowsForDay(sorted, d, s.settings.intervalMin)
@@ -95,7 +80,7 @@ export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdi
             <div className="day-head">
               <b>{dayStart(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>
               <span className="muted num">
-                {rows[rows.length - 1].cumulMl} ml · {rows.length} session{rows.length > 1 ? 's' : ''} · {nbBottles} biberon{nbBottles > 1 ? 's' : ''}
+                {rows[rows.length - 1].cumulMl} ml · {rows.length} session{rows.length > 1 ? 's' : ''} · {nbBottles} biberon{nbBottles > 1 ? 's' : ''} · non bu {waste.get(d) ?? 0} ml
               </span>
             </div>
             {[...rows].reverse().map((r) => <SessionCard key={r.id} r={r} onEdit={onEdit} />)}

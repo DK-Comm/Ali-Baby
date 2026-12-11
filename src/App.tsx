@@ -10,6 +10,7 @@ import { SettingsPage } from './components/SettingsPage'
 import { Stats } from './components/Stats'
 import { Feed, liveFeeds, nextFeedAt, withBottles } from './model'
 import { Dock } from './components/Dock'
+import { schedulePushSheet } from './sheets'
 import { blankFeed, getState, saveFeed, syncNow, useStore } from './store'
 
 type Tab = 'home' | 'journal' | 'stats' | 'settings'
@@ -57,6 +58,11 @@ export default function App() {
   useEffect(() => {
     if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.settings.babyName)
   }, [logged, nextTs, s.settings.babyName])
+
+  // Tableur Google : renvoyé quelques secondes après chaque changement (saisie locale ou reçue de l'autre téléphone).
+  useEffect(() => {
+    if (logged) schedulePushSheet(sorted, s.settings)
+  }, [logged, sorted, s.settings])
 
   if (!s.profile) return <Login />
 
