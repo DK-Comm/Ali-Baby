@@ -1,7 +1,68 @@
 import { useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
-import { bottlesOf, dayKey, dayStart, Feed, fmtDuration, hhmm, isOpen, rowsForDay } from '../model'
+import { bottlesOf, dayKey, dayStart, Feed, fmtDuration, hhmm, isOpen, Row, rowsForDay } from '../model'
 import { State } from '../store'
+
+/** Une session = une carte. Chaque biberon de la session (principal + compléments) a sa propre ligne. */
+function SessionCard({ r, onEdit }: { r: Row; onEdit: (f: Feed) => void }) {
+  const bottles = bottlesOf(r)
+  const open = isOpen(r)
+  const marks = [
+    { on: r.urine, label: 'Urine' },
+    { on: r.stool, label: 'Selle' },
+    { on: r.vitD, label: 'Vit. D' },
+    { on: r.navel, label: 'Nombril' },
+  ]
+  return (
+    <button className={`session${bottles.length > 1 ? ' multi' : ''}`} onClick={() => onEdit(r)}>
+      <div className="s-head">
+        <span className="s-no num">{r.no}</span>
+        <b className="s-time num">{hhmm(r.ts)}</b>
+        <span className="s-meta">
+          {r.lapsMin != null ? `laps ${fmtDuration(r.lapsMin)}` : 'premier biberon'} · prochain {hhmm(r.nextAt)}
+        </span>
+        <span className="s-author">{r.author}</span>
+      </div>
+
+      {bottles.length > 0 && (
+        <div className="s-bottles num">
+          <div className="s-row head"><span /><span>Préparé</span><span>Bu</span><span>Reste</span></div>
+          {bottles.map((b, i) => (
+            <div key={i} className="s-row">
+              <span className="s-name">
+                {i === 0 ? 'Biberon' : `Complément ${i}`}
+                {i > 0 && b.ts ? <small> · {hhmm(b.ts)}</small> : null}
+              </span>
+              <span>{b.preparedMl} ml</span>
+              <span><b>{b.drunkMl == null ? 'en cours' : `${b.drunkMl} ml`}</b></span>
+              <span>{b.drunkMl == null ? '—' : `${b.preparedMl - b.drunkMl} ml`}</span>
+            </div>
+          ))}
+          {bottles.length > 1 && (
+            <div className="s-row total">
+              <span className="s-name">Total session</span>
+              <span>{r.preparedMl} ml</span>
+              <span><b>{open ? 'en cours' : `${r.bottleMl} ml`}</b></span>
+              <span>{open ? '—' : `${(r.preparedMl ?? 0) - r.bottleMl} ml`}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="s-foot">
+        <div className="tags">
+          {marks.map((m) => (
+            <span key={m.label} className={`tag${m.on ? ' yes' : ' no'}`}>{m.on ? '✓ ' : ''}{m.label}</span>
+          ))}
+          {r.breastMin > 0 && <span className="tag yes">Sein {r.breastMin} min</span>}
+          {r.tempC != null && <span className="tag yes">{String(r.tempC).replace('.', ',')} °C</span>}
+        </div>
+        <span className="s-cumul num">cumul {r.cumulMl} ml</span>
+      </div>
+      {r.notes && <div className="s-notes">{r.notes}</div>}
+    </button>
+  )
+}
 
 export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdit: (f: Feed) => void }) {
   const [busy, setBusy] = useState(false)
@@ -18,7 +79,6 @@ export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdi
       setBusy(false)
     }
   }
-  const x = (b: boolean) => (b ? '✓' : '')
   return (
     <div className="page">
       <div className="topbar">
@@ -26,51 +86,22 @@ export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdi
         <button className="btn primary" onClick={doExport} disabled={busy || !sorted.length}>Exporter .xlsx</button>
       </div>
       {err && <div className="note err">{err}</div>}
-      <div className="card">
-        {days.length === 0 && <div className="muted">Aucune donnée pour l’instant.</div>}
-        <div className="table-wrap">
-          <table className="journal num">
-            {days.length > 0 && (
-              <thead>
-                <tr>
-                  <th>N°</th><th>Laps</th><th>Heure</th><th>Sein</th><th>Préparé</th><th>Bu</th><th>Reste</th><th>Cumul</th><th>Prochain</th>
-                  <th>Selle</th><th>Urine</th><th>Vit. D</th><th>Nombril</th><th>Temp.</th><th>Saisi par</th><th>Observations</th>
-                </tr>
-              </thead>
-            )}
-            <tbody>
-              {days.map((d) => {
-                const rows = rowsForDay(sorted, d, s.settings.intervalMin)
-                const total = rows[rows.length - 1].cumulMl
-                return [
-                  <tr key={d} className="dayrow">
-                    <td colSpan={16}>
-                      {dayStart(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · {total} ml
-                    </td>
-                  </tr>,
-                  ...rows.map((r) => (
-                    <tr key={r.id} onClick={() => onEdit(r)}>
-                      <td>{r.no}</td>
-                      <td>{r.lapsMin != null ? fmtDuration(r.lapsMin) : ''}</td>
-                      <td><b>{hhmm(r.ts)}</b></td>
-                      <td>{r.breastMin ? `${r.breastMin} min` : ''}</td>
-                      <td>{r.preparedMl ? `${r.preparedMl} ml${bottlesOf(r).length > 1 ? ` (${bottlesOf(r).length} bib.)` : ''}` : ''}</td>
-                      <td>{isOpen(r) ? 'en cours' : r.bottleMl ? `${r.bottleMl} ml` : ''}</td>
-                      <td>{!isOpen(r) && r.preparedMl ? `${r.preparedMl - r.bottleMl} ml` : ''}</td>
-                      <td>{r.cumulMl} ml</td>
-                      <td>{hhmm(r.nextAt)}</td>
-                      <td>{x(r.stool)}</td><td>{x(r.urine)}</td><td>{x(r.vitD)}</td><td>{x(r.navel)}</td>
-                      <td>{r.tempC != null ? `${String(r.tempC).replace('.', ',')} °C` : ''}</td>
-                      <td>{r.author}</td>
-                      <td>{r.notes}</td>
-                    </tr>
-                  )),
-                ]
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {days.length === 0 && <div className="card muted">Aucune donnée pour l’instant.</div>}
+      {days.map((d) => {
+        const rows = rowsForDay(sorted, d, s.settings.intervalMin)
+        const nbBottles = rows.reduce((a, r) => a + bottlesOf(r).length, 0)
+        return (
+          <section key={d} className="day">
+            <div className="day-head">
+              <b>{dayStart(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>
+              <span className="muted num">
+                {rows[rows.length - 1].cumulMl} ml · {rows.length} session{rows.length > 1 ? 's' : ''} · {nbBottles} biberon{nbBottles > 1 ? 's' : ''}
+              </span>
+            </div>
+            {[...rows].reverse().map((r) => <SessionCard key={r.id} r={r} onEdit={onEdit} />)}
+          </section>
+        )
+      })}
     </div>
   )
 }

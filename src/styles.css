@@ -211,3 +211,28 @@ table.journal tr.dayrow td { background: none; font-weight: 700; padding-top: 16
 .dock .btn { padding: 11px 10px; font-size: 14px; }
 .dock .big { font-size: 30px; }
 .bottle-dock { width: 116px; height: 220px; flex: none; }
+
+/* Journal : une carte par session, une ligne par biberon */
+.day { display: flex; flex-direction: column; gap: 8px; }
+.day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 4px 0; flex-wrap: wrap; }
+.day-head b { text-transform: capitalize; }
+.session { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; background: var(--surface); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); border-left: 4px solid transparent; }
+.session.multi { border-left-color: var(--accent); }
+.s-head { display: flex; align-items: baseline; gap: 8px; }
+.s-no { width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 700; display: grid; place-items: center; flex: none; align-self: center; }
+.s-time { font-size: 19px; }
+.s-meta { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-author { font-size: 12px; font-weight: 650; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 99px; }
+.s-bottles { display: flex; flex-direction: column; }
+.s-row { display: grid; grid-template-columns: 1fr 60px 64px 52px; gap: 6px; padding: 6px 0; font-size: 14px; border-top: 1px solid var(--line); }
+.s-row > span:not(.s-name) { text-align: right; }
+.s-row.head { border-top: 0; padding: 0 0 3px; font-size: 11.5px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.s-row.total { font-weight: 650; background: var(--accent-soft); margin: 0 -8px; padding: 7px 8px; border-radius: 10px; border-top: 0; }
+.s-name { white-space: nowrap; }
+.s-name small { color: var(--text-2); font-weight: 500; font-size: 11.5px; }
+.s-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+.s-foot .tags { margin-top: 0; }
+.tag.yes { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.tag.no { opacity: 0.55; text-decoration: line-through; }
+.s-cumul { font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.s-notes { font-size: 13.5px; color: var(--text-2); border-top: 1px solid var(--line); padding-top: 8px; }

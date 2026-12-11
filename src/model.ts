@@ -4,6 +4,7 @@
 export interface Bottle {
   preparedMl: number
   drunkMl: number | null
+  ts?: string // heure d'ajout (compléments)
 }
 
 export interface Feed {

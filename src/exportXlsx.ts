@@ -9,28 +9,35 @@ const oui = (b: boolean) => (b ? 'Oui' : '')
 export const buildWorkbook = (sorted: Feed[], settings: Settings): XLSX.WorkBook => {
   const days = [...new Set(sorted.map((f) => dayKey(f.ts)))]
   const journal: Record<string, unknown>[] = []
+  // Une ligne par biberon ; les informations de session figurent sur la première ligne de la session.
   for (const d of days)
-    for (const r of rowsForDay(sorted, d, settings.intervalMin))
-      journal.push({
-        Date: d,
-        'N°': r.no,
-        'Laps (min)': r.lapsMin ?? '',
-        Heure: hhmm(r.ts),
-        'Temps sein (min)': r.breastMin || '',
-        'Qté préparée (ml)': r.preparedMl ?? '',
-        'Qté bue (ml)': isOpen(r) ? 'en cours' : r.bottleMl || '',
-        'Reste non bu (ml)': !isOpen(r) && r.preparedMl ? r.preparedMl - r.bottleMl : '',
-        Compléments: Math.max(0, bottlesOf(r).length - 1) || '',
-        'Qté lait cumulée (ml)': r.cumulMl,
-        'Prochain biberon': hhmm(r.nextAt),
-        Selle: oui(r.stool),
-        Urine: oui(r.urine),
-        'Vit. D': oui(r.vitD),
-        Nombril: oui(r.navel),
-        'Température (°C)': r.tempC ?? '',
-        Observations: r.notes,
-        'Saisi par': r.author,
-      })
+    for (const r of rowsForDay(sorted, d, settings.intervalMin)) {
+      const bs = bottlesOf(r)
+      const lines = bs.length ? bs : [null]
+      lines.forEach((b, i) =>
+        journal.push({
+          Date: d,
+          'N° session': r.no,
+          Biberon: !b ? 'Tétée' : i === 0 ? 'Biberon' : `Complément ${i}`,
+          'Laps (min)': i === 0 ? r.lapsMin ?? '' : '',
+          Heure: hhmm(i > 0 && b?.ts ? b.ts : r.ts),
+          'Temps sein (min)': i === 0 ? r.breastMin || '' : '',
+          'Qté préparée (ml)': b ? b.preparedMl : '',
+          'Qté bue (ml)': !b ? '' : b.drunkMl == null ? 'en cours' : b.drunkMl,
+          'Reste non bu (ml)': b && b.drunkMl != null ? b.preparedMl - b.drunkMl : '',
+          'Total bu session (ml)': i === 0 ? (isOpen(r) ? 'en cours' : r.bottleMl || '') : '',
+          'Qté lait cumulée (ml)': i === 0 ? r.cumulMl : '',
+          'Prochain biberon': i === 0 ? hhmm(r.nextAt) : '',
+          Selle: i === 0 ? oui(r.stool) : '',
+          Urine: i === 0 ? oui(r.urine) : '',
+          'Vit. D': i === 0 ? oui(r.vitD) : '',
+          Nombril: i === 0 ? oui(r.navel) : '',
+          'Température (°C)': i === 0 ? r.tempC ?? '' : '',
+          Observations: i === 0 ? r.notes : '',
+          'Saisi par': r.author,
+        }),
+      )
+    }
   const totals = dayTotals(sorted)
   const synth = days.map((d) => {
     const t = totals.get(d)!
@@ -46,7 +53,7 @@ export const buildWorkbook = (sorted: Feed[], settings: Settings): XLSX.WorkBook
   })
   const wb = XLSX.utils.book_new()
   const ws1 = XLSX.utils.json_to_sheet(journal)
-  ws1['!cols'] = [12, 5, 10, 7, 14, 15, 12, 15, 12, 18, 15, 6, 6, 6, 8, 14, 40, 12].map((wch) => ({ wch }))
+  ws1['!cols'] = [12, 10, 14, 10, 7, 14, 15, 12, 15, 18, 18, 15, 6, 6, 6, 8, 14, 40, 12].map((wch) => ({ wch }))
   XLSX.utils.book_append_sheet(wb, ws1, 'Journal')
   const ws2 = XLSX.utils.json_to_sheet(synth)
   ws2['!cols'] = [12, 9, 13, 20, 12, 16].map((wch) => ({ wch }))

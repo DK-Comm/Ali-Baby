@@ -42,7 +42,7 @@ function Idle({ s, sorted, now, last, onStart }: Pick<Props, 's' | 'sorted' | 'n
           <div className="muted">{pred.prepareMl > 0 ? `Suggestion : ${pred.prepareMl} ml · glisse sur le biberon` : 'Glisse sur le biberon pour régler'}</div>
         </div>
         {recent && (
-          <button className="btn" onClick={() => saveFeed(withBottles(recent, [...bottlesOf(recent), { preparedMl: EXTRA_ML, drunkMl: null }]))}>
+          <button className="btn" onClick={() => saveFeed(withBottles(recent, [...bottlesOf(recent), { preparedMl: EXTRA_ML, drunkMl: null, ts: new Date().toISOString() }]))}>
             + Complément au biberon de {hhmm(recent.ts)}
           </button>
         )}
@@ -66,7 +66,7 @@ function Ongoing({ feed, idx, onDetails }: { feed: Feed; idx: number; onDetails:
   const [rest, setRest] = useState(0) // par défaut : tout bu ; on remonte le rond foncé s'il reste du lait
   const r = Math.min(rest, prepared)
   const commit = (extra?: Bottle): Feed => {
-    const next = bottles.map((b, i) => (i === idx ? { preparedMl: prepared, drunkMl: prepared - r } : b))
+    const next = bottles.map((b, i) => (i === idx ? { ...b, preparedMl: prepared, drunkMl: prepared - r } : b))
     const saved = withBottles(feed, extra ? [...next, extra] : next)
     saveFeed(saved)
     return saved
@@ -83,7 +83,7 @@ function Ongoing({ feed, idx, onDetails }: { feed: Feed; idx: number; onDetails:
           <div className="muted">{r > 0 ? `Reste non bu : ${r} ml` : 'Tout bu · remonte le rond foncé s’il en reste'}</div>
         </div>
         <div className="row">
-          <button className="btn grow" onClick={() => commit({ preparedMl: EXTRA_ML, drunkMl: null })}>+ Complément</button>
+          <button className="btn grow" onClick={() => commit({ preparedMl: EXTRA_ML, drunkMl: null, ts: new Date().toISOString() })}>+ Complément</button>
           <button className="btn" onClick={() => onDetails(feed)}>Détails</button>
         </div>
         <button className="cta" onClick={() => onDetails(commit())}>✓ Terminer</button>

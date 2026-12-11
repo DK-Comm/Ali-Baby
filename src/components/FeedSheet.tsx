@@ -43,7 +43,7 @@ export function FeedSheet({ initial, isNew, lapsMin, onClose }: Props) {
   const pending = bottles.some((b) => b.drunkMl == null)
 
   const addBottle = () => {
-    setBottles((bs) => [...bs, { preparedMl: bs.length ? EXTRA_ML : 90, drunkMl: null }])
+    setBottles((bs) => [...bs, { preparedMl: bs.length ? EXTRA_ML : 90, drunkMl: null, ...(bs.length ? { ts: new Date().toISOString() } : {}) }])
     setSel(bottles.length)
   }
   const removeBottle = () => {
