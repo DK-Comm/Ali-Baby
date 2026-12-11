@@ -13,7 +13,7 @@ import { Dock } from './components/Dock'
 import { Growth } from './growth/Growth'
 import { liveMeasures } from './growth/model'
 import { schedulePushSheet } from './sheets'
-import { blankFeed, getState, saveFeed, syncNow, useStore, setDockOpen } from './store'
+import { blankFeed, getState, saveFeed, syncNow, useStore, setDockOpen, setGrowthDockOpen } from './store'
 
 type Tab = 'home' | 'journal' | 'stats' | 'growth' | 'settings'
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -83,6 +83,7 @@ export default function App() {
   back.current = () => {
     if (sheet) setSheet(null)
     else if (tab === 'home' && s.dockOpen) setDockOpen(false)
+    else if (tab === 'growth' && s.growthDockOpen) setGrowthDockOpen(false)
     else return false
     return true
   }

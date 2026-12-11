@@ -91,7 +91,7 @@ function Extras({ v, onChange }: { v: Extra; onChange: (p: Partial<Extra>) => vo
 }
 
 /** Bandeau repliable : la languette (biberon) se tire vers le haut pour ouvrir, vers le bas pour fermer ; un appui bascule. */
-function Shell({ open, onOpen, live, label, children }: { open: boolean; onOpen: (o: boolean) => void; live?: boolean; label: string; children: ReactNode }) {
+export function Shell({ open, onOpen, live, label, children, icon = '🍼', name = 'biberon' }: { open: boolean; onOpen: (o: boolean) => void; live?: boolean; label: string; children: ReactNode; icon?: string; name?: string }) {
   const y0 = useRef<number | null>(null)
   const up = (y: number) => {
     if (y0.current == null) return
@@ -110,8 +110,8 @@ function Shell({ open, onOpen, live, label, children }: { open: boolean; onOpen:
   }
   return (
     <div className={`dock col${live ? ' on' : ''}${open ? '' : ' closed'}`}>
-      <button className="dock-tab" aria-expanded={open} aria-label={open ? 'Replier le bandeau biberon' : 'Ouvrir le bandeau biberon'} {...grab}>
-        <span aria-hidden="true">🍼</span>
+      <button className="dock-tab" aria-expanded={open} aria-label={open ? `Replier le bandeau ${name}` : `Ouvrir le bandeau ${name}`} {...grab}>
+        <span aria-hidden="true">{icon}</span>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={open ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} /></svg>
       </button>
       {open ? (

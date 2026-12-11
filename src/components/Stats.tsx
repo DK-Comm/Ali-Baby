@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { addDays, dayKey, dayStart, dayTotals, Feed, fmtDuration, hhmm, isOpen, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
-import { State } from '../store'
+import { State, setStatsOrder } from '../store'
+import { SortableCards } from './SortableCards'
 import { BarChart, BarItem, DayChart } from './Charts'
 
 type Range = 'jour' | 'semaine' | 'mois' | 'tout'
@@ -94,8 +95,14 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
         ))}
       </div>
 
-      {range === 'jour' ? (
-        <div className="card">
+      <SortableCards
+        order={s.statsOrder}
+        onOrder={setStatsOrder}
+        cards={[
+          {
+            id: 'main',
+            node: range === 'jour' ? (
+              <>
           <div className="row between" style={{ marginBottom: 6 }}>
             <button className="btn" aria-label="Jour précédent" onClick={() => setDay(addDays(day, -1))}>‹</button>
             <b>{dayStart(day).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>
@@ -103,44 +110,61 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
           </div>
           <DayChart rows={rowsForDay(sorted, day, s.settings.intervalMin)} target={recommendedMl(s.settings, dayStart(day))} nowH={day === today ? now.getHours() + now.getMinutes() / 60 : null} />
           <div className="legend"><span><i />cumul bu</span><span><i className="dash" />dose recommandée</span></div>
-        </div>
-      ) : (
-        <div className="card">
+              </>
+            ) : (
+              <>
           <h2>Consommation par jour</h2>
           <BarChart items={items} />
           <div className="legend"><span><i />ml bus</span><span><i className="dash" />dose recommandée</span></div>
-        </div>
-      )}
-
-      <div className="grid2">
-        <div className="card">
+              </>
+            ),
+          },
+          {
+            id: 'avg',
+            half: true,
+            node: (
+              <>
           <h2>{range === 'jour' ? 'Total' : 'Moyenne / jour'}</h2>
           <div className="big num">{range === 'jour' ? totals.get(day)?.ml ?? 0 : avgMl} <small>ml</small></div>
           <div className="muted">
             {range === 'jour' ? `${totals.get(day)?.count ?? 0} biberons` : `${avgCount.toFixed(1).replace('.', ',')} biberons`}
             {avgLaps != null ? ` · laps ${fmtDuration(avgLaps)}` : ''}
           </div>
-        </div>
-        <div className="card">
+              </>
+            ),
+          },
+          {
+            id: 'waste',
+            half: true,
+            node: (
+              <>
           <h2>Lait non bu</h2>
           <div className="big num">{waste.wasted} <small>ml</small></div>
           <div className="muted">
             {waste.tracked ? `${Math.round((waste.wasted / waste.prepared) * 100)} % du préparé sur la période` : 'Aucun biberon terminé sur la période'}
             <br />Cumul depuis le début : <b style={{ color: 'var(--text)' }}>{wasteAll} ml</b>
           </div>
-        </div>
-      </div>
-
-      <div className="card">
+              </>
+            ),
+          },
+          {
+            id: 'wasteChart',
+            node: (
+              <>
         <h2>Lait non bu {range === 'jour' ? 'par session' : 'par jour'}</h2>
         <BarChart items={wasteItems} height={130} />
         <div className="muted" style={{ marginTop: 6 }}>
           {waste.wasted} ml sur la période · {wasteAll} ml depuis le début
         </div>
-      </div>
-
-      {range !== 'jour' && (
-        <div className="card">
+              </>
+            ),
+          },
+          ...(range !== 'jour'
+            ? [
+                {
+                  id: 'profile',
+                  node: (
+                    <>
           <h2>Profil horaire · ml moyens par biberon</h2>
           <BarChart items={profile} height={130} />
           {hi && lo && hi.key !== lo.key && (
@@ -148,10 +172,15 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
               {name} boit le plus sur la tranche {hi.label} ({hi.value} ml en moyenne) et le moins sur {lo.label} ({lo.value} ml).
             </div>
           )}
-        </div>
-      )}
-
-      <div className="card">
+                    </>
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: 'pred',
+            node: (
+              <>
         <h2>Prévision du prochain biberon</h2>
         {pred.basis === 'aucune' ? (
           <div className="muted">Pas assez de données : la prévision démarre après 5 biberons, ou dès que la date de naissance est renseignée.</div>
@@ -165,7 +194,11 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
             </div>
           </>
         )}
-      </div>
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   )
 }

@@ -18,6 +18,7 @@ export function SettingsPage({ s }: { s: State }) {
   const setSheetUrl = (url: string) => saveSettings({ sheetUrl: url.trim(), sheetKey: st.sheetKey || `${newId()}-${newId()}` })
   const [reset, setReset] = useState<0 | 1 | 2>(0)
   const nMeasures = liveMeasures(s.measures).length
+  const lastWeight = [...liveMeasures(s.measures)].reverse().find((m) => m.weightG) ?? null
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0))
 
   return (
@@ -94,10 +95,17 @@ export function SettingsPage({ s }: { s: State }) {
         </div>
         <div className="muted">Aujourd’hui : <b style={{ color: 'var(--text)' }}>{reco ? `${reco} ml / 24 h` : 'non calculable'}</b></div>
         {st.doseMode === 'poids' ? (
-          <label className="field">
-            <span>Poids actuel (grammes) — règle d’Appert : poids ÷ 10 + 250 ml. Repris automatiquement de l’onglet Poids.</span>
-            <input className="input num" type="number" inputMode="numeric" placeholder="4200" value={st.weightG ?? ''} onChange={(e) => saveSettings({ weightG: num(e.target.value) || null })} />
-          </label>
+          lastWeight ? (
+            <div className="note">
+              Dernière pesée (onglet Poids) : <b>{(lastWeight.weightG! / 1000).toFixed(3).replace('.', ',')} kg</b> le {new Date(`${lastWeight.date}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.
+              <br />Règle d’Appert : poids ÷ 10 + 250 ml. La dose suit automatiquement chaque nouvelle pesée.
+            </div>
+          ) : (
+            <label className="field">
+              <span>Poids actuel (grammes) — règle d’Appert : poids ÷ 10 + 250 ml. Sera repris automatiquement dès la première pesée dans l’onglet Poids.</span>
+              <input className="input num" type="number" inputMode="numeric" placeholder="4200" value={st.weightG ?? ''} onChange={(e) => saveSettings({ weightG: num(e.target.value) || null })} />
+            </label>
+          )
         ) : (
           <>
             {st.doseTable.map((d, i) => (

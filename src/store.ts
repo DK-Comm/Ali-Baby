@@ -19,6 +19,8 @@ export interface State {
   reminders: number[] // rappels avant le prochain biberon, en minutes (0 = à l'heure) — propres à ce téléphone, donc à chaque parent
   prepMin: number // temps de préparation : l'alarme sonne ce nombre de minutes avant le biberon — propre à ce téléphone
   homeHidden: string[] // cartes masquées sur l'accueil — propre à ce téléphone
+  growthDockOpen: boolean // bandeau de saisie de l'onglet Poids
+  statsOrder: string[] // ordre des cartes de l'onglet Stats — propre à ce téléphone
   dockOpen: boolean // bandeau biberon déplié ou replié — propre à ce téléphone
   homeOrder: string[] // ordre des cartes de l'accueil — propre à ce téléphone
   theme: 'auto' | 'light' | 'dark' // propre à ce téléphone
@@ -41,6 +43,8 @@ const load = (): State => {
     reminders: [15, 10, 5, 0],
     prepMin: 10,
     homeHidden: ['waste', 'weight'],
+    growthDockOpen: true,
+    statsOrder: [],
     dockOpen: true,
     homeOrder: [],
     theme: 'auto',
@@ -57,7 +61,25 @@ const load = (): State => {
   }
 }
 
-let state = load()
+/** Dernière pesée connue (onglet Poids), ou null. */
+const latestWeight = (measures: Record<string, Measure>): number | null => {
+  let best: Measure | null = null
+  for (const m of Object.values(measures)) if (!m.deleted && m.weightG && (!best || m.date > best.date)) best = m
+  return best?.weightG ?? null
+}
+
+/** La dose « selon le poids » suit toujours la dernière pesée, d'où qu'elle vienne (saisie, suppression, synchro). */
+const withWeight = (st: State): State => {
+  const w = latestWeight(st.measures)
+  if (w == null || w === st.settings.weightG) return st
+  return {
+    ...st,
+    settings: { ...st.settings, weightG: w, updatedAt: new Date().toISOString() },
+    dirty: st.dirty.includes('settings.json') ? st.dirty : [...st.dirty, 'settings.json'],
+  }
+}
+
+let state = withWeight(load())
 
 const applyTheme = () => {
   const root = document.documentElement
@@ -69,6 +91,7 @@ const listeners = new Set<() => void>()
 
 const set = (patch: Partial<State>) => {
   state = { ...state, ...patch }
+  if (patch.measures) state = withWeight(state)
   try {
     localStorage.setItem(KEY, JSON.stringify(state))
   } catch {
@@ -100,6 +123,8 @@ export const setReminders = (list: number[]) => set({ reminders: cleanReminders(
 
 export const setPrepMin = (m: number) => set({ prepMin: Math.min(60, Math.max(0, Math.round(m / 5) * 5)) })
 export const setHomeHidden = (ids: string[]) => set({ homeHidden: [...new Set(ids)] })
+export const setGrowthDockOpen = (open: boolean) => set({ growthDockOpen: open })
+export const setStatsOrder = (order: string[]) => set({ statsOrder: order })
 export const setDockOpen = (open: boolean) => set({ dockOpen: open })
 export const setHomeOrder = (order: string[]) => set({ homeOrder: order })
 
@@ -174,8 +199,7 @@ export const saveMeasure = (m: Measure) => {
   const next: Measure = { ...m, author: m.author || state.profile?.name || '', updatedAt: new Date().toISOString() }
   set({ measures: { ...state.measures, [next.id]: next }, dirty: markDirty(GROWTH_FILE) })
   // Le dernier poids alimente la dose « selon le poids » des biberons.
-  if (next.weightG && !next.deleted) saveSettings({ weightG: next.weightG })
-  else void syncNow()
+  void syncNow()
 }
 
 export const deleteMeasure = (id: string) => {

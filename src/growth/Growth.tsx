@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { dayKey, newId } from '../model'
-import { deleteMeasure, saveMeasure, State } from '../store'
+import { deleteMeasure, saveMeasure, State, setGrowthDockOpen } from '../store'
+import { Shell } from '../components/Dock'
 import { liveMeasures, Measure, Metric, MetricKey, METRICS, Point, series, trend } from './model'
 import { Ruler } from './Ruler'
 import { PERCENTILES, percentileOf, Sex, valueAt, WHO, zScore } from './who'
@@ -138,8 +139,8 @@ function Entry({ s, sorted }: { s: State; sorted: Measure[] }) {
     setDraft((d) => ({ ...d, [key]: undefined }))
   }
   return (
-    <div className="dock growth-dock">
-      <div className="side">
+    <Shell open={s.growthDockOpen} onOpen={setGrowthDockOpen} icon="⚖️" name="poids" label={`Nouvelle mesure · ${METRICS[0].short}, ${METRICS[1].short}, ${METRICS[2].short}`}>
+      <div className="side growth-dock">
         <div className="seg" role="tablist">
           {METRICS.map((m) => (
             <button key={m.key} role="tab" aria-selected={m.key === key} className={m.key === key ? 'on' : ''} onClick={() => setKey(m.key)}>{m.short}</button>
@@ -155,7 +156,7 @@ function Entry({ s, sorted }: { s: State; sorted: Measure[] }) {
         <Ruler metric={metric} value={value} onChange={(v) => setDraft((d) => ({ ...d, [key]: v }))} />
         <button className="cta" onClick={save}>Enregistrer {metric.short.toLowerCase()} · aujourd’hui</button>
       </div>
-    </div>
+    </Shell>
   )
 }
 
