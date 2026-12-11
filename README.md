@@ -8,6 +8,7 @@ Application Android de suivi des biberons d'un nouveau-né, partagée entre les 
 - **« Biberon maintenant »** horodate la prise ; l'heure ne se saisit pas à la main (correction possible en cas d'oubli).
 - **Deux curseurs dans le même biberon**, 0 à 300 ml par pas de 5 ml : quantité préparée, puis niveau restant. Bu = préparé − reste.
 - **Compléments** : plusieurs biberons dans une même session (pics de croissance), sans décaler l'alarme.
+- **Accueil personnalisable** : cartes réorganisables par glisser-déposer (appui long ou poignée), ordre mémorisé par téléphone ; bouton clair / sombre.
 - **Sein** : un chrono par côté (gauche, droit) affiché en temps réel, début / fin d'un appui ; molettes pour corriger.
 - **Cases** urine, selle, vitamine D, nombril, **température** et **observation dictée** directement dans le bandeau pendant la session ; fiche complète pour le reste.
 - **Calculs automatiques** : laps réel depuis le biberon précédent, cumul du jour, prochain biberon (heure + intervalle réglable, 3 h par défaut).

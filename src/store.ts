@@ -17,6 +17,8 @@ export interface State {
   dirty: string[] // fichiers à pousser : 'YYYY-MM.json' ou 'settings.json'
   shas: Record<string, string> // dernier sha vu par fichier distant
   reminders: number[] // rappels avant le prochain biberon, en minutes (0 = à l'heure) — propres à ce téléphone, donc à chaque parent
+  homeOrder: string[] // ordre des cartes de l'accueil — propre à ce téléphone
+  theme: 'auto' | 'light' | 'dark' // propre à ce téléphone
   sync: SyncState
 }
 
@@ -34,6 +36,8 @@ const load = (): State => {
     dirty: [],
     shas: {},
     reminders: [15, 10, 5, 0],
+    homeOrder: [],
+    theme: 'auto',
     sync: { status: 'idle', lastAt: null, error: null },
   }
   try {
@@ -48,6 +52,13 @@ const load = (): State => {
 }
 
 let state = load()
+
+const applyTheme = () => {
+  const root = document.documentElement
+  if (state.theme === 'auto') delete root.dataset.theme
+  else root.dataset.theme = state.theme
+}
+applyTheme()
 const listeners = new Set<() => void>()
 
 const set = (patch: Partial<State>) => {
@@ -80,6 +91,15 @@ export const login = async (p: Profile): Promise<void> => {
 
 /** Remplace la liste des rappels (minutes avant le biberon, pas de 5, 6 au plus). Mémorisée sur ce téléphone. */
 export const setReminders = (list: number[]) => set({ reminders: cleanReminders(list) })
+
+export const setHomeOrder = (order: string[]) => set({ homeOrder: order })
+
+/** Bascule clair / sombre à partir du thème réellement affiché. */
+export const toggleTheme = () => {
+  const dark = state.theme === 'dark' || (state.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
+  set({ theme: dark ? 'light' : 'dark' })
+  applyTheme()
+}
 
 export const logout = () => set({ profile: null })
 

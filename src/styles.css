@@ -276,3 +276,13 @@ button.lead { width: 100%; text-align: left; }
 .qchip svg { width: 15px; height: 15px; }
 .qchip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 .qchip.rec { background: var(--crit); color: #fff; border-color: var(--crit); }
+
+/* Accueil : cartes réorganisables + bouton de thème */
+.iconbtn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--text-2); flex: none; }
+.sortable { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sort-card { grid-column: span 2; position: relative; min-width: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: box-shadow 0.15s; }
+.sort-card.half { grid-column: span 1; }
+.sort-card.dragging { z-index: 20; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28); opacity: 0.96; transition: none; }
+.sortable.sorting .sort-card:not(.dragging) { outline: 1.5px dashed var(--line); outline-offset: -1px; }
+.grip { position: absolute; top: 8px; right: 6px; width: 32px; height: 32px; display: grid; place-items: center; color: var(--text-2); opacity: 0.45; touch-action: none; cursor: grab; }
+.sort-card > h2, .sort-card > .row.between { padding-right: 30px; }

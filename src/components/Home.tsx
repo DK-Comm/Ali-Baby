@@ -1,5 +1,6 @@
 import { ageDays, bottlesOf, breastSecs, dayKey, Feed, fmtAge, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
-import { State } from '../store'
+import { setHomeOrder, State, toggleTheme } from '../store'
+import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
 
 export function FeedList({ rows, onEdit }: { rows: Row[]; onEdit: (f: Feed) => void }) {
@@ -76,18 +77,13 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const wasteAll = [...wasteMap.values()].reduce((a, b) => a + b, 0)
   const dateLabel = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 
-  return (
-    <div className="page">
-      <div className="topbar">
-        <div>
-          <h1>{s.settings.babyName || 'Ali-Baby'}</h1>
-          <div className="sub">{[fmtAge(age), dateLabel].filter(Boolean).join(' · ')}</div>
-        </div>
-        <SyncChip s={s} />
-      </div>
-
-      <div className="grid2">
-        <div className="card">
+  const dark = s.theme === 'dark' || (s.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
+  const cards: CardDef[] = [
+    {
+      id: 'next',
+      half: true,
+      node: (
+        <>
           <h2>Prochain biberon</h2>
           {nextAt ? (
             <>
@@ -111,8 +107,14 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
               À préparer : <b style={{ color: 'var(--text)' }}>{pred.prepareMl} ml</b>
             </div>
           )}
-        </div>
-        <div className="card">
+        </>
+      ),
+    },
+    {
+      id: 'today',
+      half: true,
+      node: (
+        <>
           <h2>Aujourd’hui</h2>
           <div className="big num">
             {total} <small>{reco ? `/ ${reco} ml` : 'ml'}</small>
@@ -132,21 +134,57 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
               Renseigner la date de naissance pour la dose
             </button>
           )}
-        </div>
-      </div>
-
-      <div className="card">
+        </>
+      ),
+    },
+    {
+      id: 'chart',
+      node: (
+        <>
         <h2>Consommation du jour</h2>
         <DayChart rows={rows} target={reco} nowH={now.getHours() + now.getMinutes() / 60} />
-      </div>
-
-      <div className="card">
+        </>
+      ),
+    },
+    {
+      id: 'list',
+      node: (
+        <>
         <div className="row between">
           <h2>Biberons du jour</h2>
           <span className="tag" style={{ marginBottom: 8 }}>{vitD ? 'Vit. D donnée ✓' : 'Vit. D à donner'}</span>
         </div>
         {rows.length ? <FeedList rows={rows} onEdit={onEdit} /> : <div className="muted">Rien pour l’instant aujourd’hui.</div>}
+        </>
+      ),
+    },
+  ]
+
+  return (
+    <div className="page">
+      <div className="topbar">
+        <div>
+          <h1>{s.settings.babyName || 'Ali-Baby'}</h1>
+          <div className="sub">{[fmtAge(age), dateLabel].filter(Boolean).join(' · ')}</div>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <SyncChip s={s} />
+          <button className="iconbtn" onClick={toggleTheme} aria-label={dark ? 'Passer en thème clair' : 'Passer en thème sombre'}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              {dark ? (
+                <>
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </>
+              ) : (
+                <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
+              )}
+            </svg>
+          </button>
+        </div>
       </div>
+
+      <SortableCards cards={cards} order={s.homeOrder} onOrder={setHomeOrder} />
     </div>
   )
 }
