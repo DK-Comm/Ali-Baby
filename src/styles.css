@@ -254,3 +254,11 @@ table.journal tr.dayrow td { background: none; font-weight: 700; padding-top: 16
 button.lead { width: 100%; text-align: left; }
 .reminder { padding: 4px 0; border-top: 1px solid var(--line); }
 .reminder:first-of-type { border-top: 0; }
+
+/* Silo Poids */
+.nav { grid-template-columns: repeat(5, 1fr); }
+.ruler { display: block; width: 100%; height: auto; touch-action: none; user-select: none; cursor: ew-resize; outline: none; }
+.growth-dock .big { font-size: 34px; }
+.feed.measure { grid-template-columns: 84px 1fr auto; }
+.feed.measure .time { font-size: 14px; }
+.feed.measure .meta { white-space: normal; }

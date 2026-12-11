@@ -1,6 +1,7 @@
 import { ageDays, DEFAULT_DOSE_TABLE, DoseStep, fmtAge, recommendedMl } from '../model'
 import { useEffect, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
+import { liveMeasures } from '../growth/model'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
 import { logout, saveSettings, setReminders, State, syncNow } from '../store'
@@ -81,7 +82,7 @@ export function SettingsPage({ s }: { s: State }) {
         <div className="muted">Aujourd’hui : <b style={{ color: 'var(--text)' }}>{reco ? `${reco} ml / 24 h` : 'non calculable'}</b></div>
         {st.doseMode === 'poids' ? (
           <label className="field">
-            <span>Poids actuel (grammes) — règle d’Appert : poids ÷ 10 + 250 ml</span>
+            <span>Poids actuel (grammes) — règle d’Appert : poids ÷ 10 + 250 ml. Repris automatiquement de l’onglet Poids.</span>
             <input className="input num" type="number" inputMode="numeric" placeholder="4200" value={st.weightG ?? ''} onChange={(e) => saveSettings({ weightG: num(e.target.value) || null })} />
           </label>
         ) : (
@@ -120,7 +121,7 @@ export function SettingsPage({ s }: { s: State }) {
           </div>
         )}
         <div className="row">
-          {st.sheetUrl && <button className="btn grow" onClick={() => void pushSheet(sorted, st, true)}>Envoyer maintenant</button>}
+          {st.sheetUrl && <button className="btn grow" onClick={() => void pushSheet(sorted, st, liveMeasures(s.measures), true)}>Envoyer maintenant</button>}
           <button className="btn grow" disabled={!sorted.length} onClick={() => void exportXlsx(sorted, st)}>Sauvegarde .xlsx</button>
         </div>
       </div>

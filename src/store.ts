@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { checkRepo, getJson, GhError, listData, Profile, putJson } from './github'
+import { Measure } from './growth/model'
 import { DEFAULT_SETTINGS, Feed, mergeFeeds, monthKey, newId, Settings } from './model'
 
 export interface SyncState {
@@ -12,6 +13,7 @@ export interface State {
   profile: Profile | null
   settings: Settings
   feeds: Record<string, Feed>
+  measures: Record<string, Measure> // silo Poids : mesures de croissance (fichier growth.json)
   dirty: string[] // fichiers à pousser : 'YYYY-MM.json' ou 'settings.json'
   shas: Record<string, string> // dernier sha vu par fichier distant
   reminders: number[] // rappels avant le prochain biberon, en minutes (0 = à l'heure) — propres à ce téléphone, donc à chaque parent
@@ -28,6 +30,7 @@ const load = (): State => {
     profile: null,
     settings: DEFAULT_SETTINGS,
     feeds: {},
+    measures: {},
     dirty: [],
     shas: {},
     reminders: [15, 10, 5, 0],
@@ -118,6 +121,23 @@ export const saveSettings = (patch: Partial<Settings>) => {
   void syncNow()
 }
 
+// ---------- Silo Poids ----------
+
+const GROWTH_FILE = 'growth.json'
+
+export const saveMeasure = (m: Measure) => {
+  const next: Measure = { ...m, author: m.author || state.profile?.name || '', updatedAt: new Date().toISOString() }
+  set({ measures: { ...state.measures, [next.id]: next }, dirty: markDirty(GROWTH_FILE) })
+  // Le dernier poids alimente la dose « selon le poids » des biberons.
+  if (next.weightG && !next.deleted) saveSettings({ weightG: next.weightG })
+  else void syncNow()
+}
+
+export const deleteMeasure = (id: string) => {
+  const m = state.measures[id]
+  if (m) saveMeasure({ ...m, deleted: true })
+}
+
 // ---------- Synchronisation ----------
 
 let running: Promise<void> | null = null
@@ -148,7 +168,19 @@ const feedsOfFile = (file: string): Feed[] =>
 const syncFile = async (p: Profile, file: string, attempt = 0): Promise<void> => {
   const remote = await getJson<Feed[] | Settings>(p, file)
   let sha = remote?.sha
-  if (file === 'settings.json') {
+  if (file === GROWTH_FILE) {
+    const remoteList = (remote?.data as unknown as Measure[] | undefined) ?? []
+    const merged = { ...state.measures }
+    for (const m of remoteList) if (!merged[m.id] || m.updatedAt > merged[m.id].updatedAt) merged[m.id] = m
+    set({ measures: merged })
+    const mine = Object.values(state.measures).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+    const sent = JSON.stringify(mine)
+    const remoteById = new Map(remoteList.map((m) => [m.id, m.updatedAt]))
+    if (mine.length > 0 && (mine.length !== remoteList.length || mine.some((m) => remoteById.get(m.id) !== m.updatedAt)))
+      sha = await putOrRetry(p, file, mine, sha, attempt)
+    if (JSON.stringify(Object.values(state.measures).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))) === sent)
+      set({ dirty: state.dirty.filter((d) => d !== file) })
+  } else if (file === 'settings.json') {
     const r = remote?.data as Settings | undefined
     if (r && r.updatedAt > state.settings.updatedAt) set({ settings: { ...DEFAULT_SETTINGS, ...r } })
     const sent = state.settings

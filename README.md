@@ -17,6 +17,7 @@ Application Android de suivi des biberons d'un nouveau-né, partagée entre les 
 - **Prévision** de la quantité à préparer et suivi du lait jeté (préparé − bu).
 - **Journal** en cartes de session, une ligne par biberon, avec « Saisi par ».
 - **Tableur Google rempli automatiquement** après chaque saisie (sauvegarde .xlsx possible dans Réglages).
+- **Croissance (silo « Poids »)** : poids, taille et périmètre crânien saisis sur une réglette, courbes et prise de poids par jour ; code dans `src/growth/`, données dans `data/growth.json`.
 - **Lait non bu** : par biberon, par jour et en cumul.
 
 ## Partage des données

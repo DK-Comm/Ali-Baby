@@ -10,14 +10,17 @@ import { SettingsPage } from './components/SettingsPage'
 import { Stats } from './components/Stats'
 import { Feed, liveFeeds, nextFeedAt, withBottles } from './model'
 import { Dock } from './components/Dock'
+import { Growth } from './growth/Growth'
+import { liveMeasures } from './growth/model'
 import { schedulePushSheet } from './sheets'
 import { blankFeed, getState, saveFeed, syncNow, useStore } from './store'
 
-type Tab = 'home' | 'journal' | 'stats' | 'settings'
+type Tab = 'home' | 'journal' | 'stats' | 'growth' | 'settings'
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'home', label: 'Accueil', icon: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
   { id: 'journal', label: 'Journal', icon: 'M4 5h16M4 12h16M4 19h16' },
   { id: 'stats', label: 'Stats', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
+  { id: 'growth', label: 'Poids', icon: 'M3 17l5-6 4 3 5-8 4 5M3 21h18' },
   { id: 'settings', label: 'Réglages', icon: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2' },
 ]
 
@@ -61,8 +64,8 @@ export default function App() {
 
   // Tableur Google : renvoyé quelques secondes après chaque changement (saisie locale ou reçue de l'autre téléphone).
   useEffect(() => {
-    if (logged) schedulePushSheet(sorted, s.settings)
-  }, [logged, sorted, s.settings])
+    if (logged) schedulePushSheet(sorted, s.settings, liveMeasures(s.measures))
+  }, [logged, sorted, s.settings, s.measures])
 
   if (!s.profile) return <Login />
 
@@ -84,6 +87,7 @@ export default function App() {
       {tab === 'home' && <Home s={s} sorted={sorted} now={now} onEdit={openEdit} goSettings={() => setTab('settings')} />}
       {tab === 'journal' && <Journal s={s} sorted={sorted} onEdit={openEdit} />}
       {tab === 'stats' && <Stats s={s} sorted={sorted} now={now} />}
+      {tab === 'growth' && <Growth s={s} />}
       {tab === 'settings' && <SettingsPage s={s} />}
       {tab === 'home' && !sheet && <Dock s={s} sorted={sorted} now={now} onStart={start} onDetails={openEdit} />}
       <nav className="nav">

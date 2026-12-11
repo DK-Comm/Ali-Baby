@@ -1,6 +1,6 @@
 /**
  * Ali-Baby → Google Sheets.
- * Reçoit le journal envoyé par l'application et réécrit les onglets « Ali-Baby » et « Synthèse par jour ».
+ * Reçoit le journal envoyé par l'application et réécrit les onglets « Ali-Baby », « Synthèse par jour » et « Croissance ».
  *
  * Installation (une seule fois) :
  *  1. Dans le tableur : Extensions → Apps Script. Remplacer tout le contenu par ce fichier, enregistrer.
@@ -14,6 +14,7 @@
  */
 var JOURNAL_TAB = 'Ali-Baby';
 var SYNTH_TAB = 'Synthèse par jour';
+var GROWTH_TAB = 'Croissance';
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -29,6 +30,7 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     writeTable(ss, JOURNAL_TAB, p.journal, p.checkColumns || []);
     writeTable(ss, SYNTH_TAB, p.synth, []);
+    if (p.growth) writeTable(ss, GROWTH_TAB, p.growth, []);
     return out({ ok: true, rows: p.journal.rows.length });
   } catch (err) {
     return out({ ok: false, error: String(err) });
