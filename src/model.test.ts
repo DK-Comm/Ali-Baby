@@ -106,7 +106,7 @@ describe('chrono des deux seins', () => {
   })
 })
 
-import { planReminders } from './alarm'
+import { planAlarm, planReminders } from './alarm'
 describe('rappels du prochain biberon', () => {
   const feedAt = new Date('2026-12-11T17:00')
   it('15, 10, 5 min avant puis à l’heure : quatre notifications', () => {
@@ -133,5 +133,17 @@ describe('âge exact', () => {
   it('sans heure de naissance : jours seulement', () => {
     expect(fmtAgeExact('2026-11-18', '', new Date(2026, 11, 11, 9, 0))).toBe('3 semaines et 2 jours')
     expect(fmtAgeExact('', '', new Date())).toBe('')
+  })
+})
+
+describe('alarme sonore', () => {
+  const feedAt = new Date('2026-12-11T17:00')
+  it('sonne à l’heure du biberon moins le temps de préparation', () => {
+    expect(hhmm(planAlarm(feedAt, 10, new Date('2026-12-11T14:00'))!)).toBe('16:50')
+    expect(hhmm(planAlarm(feedAt, 0, new Date('2026-12-11T14:00'))!)).toBe('17:00')
+  })
+  it('pas d’alarme si l’heure est passée ou sans biberon', () => {
+    expect(planAlarm(feedAt, 10, new Date('2026-12-11T16:55'))).toBeNull()
+    expect(planAlarm(null, 10, new Date())).toBeNull()
   })
 })

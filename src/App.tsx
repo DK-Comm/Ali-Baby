@@ -1,7 +1,7 @@
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useMemo, useState } from 'react'
-import { scheduleAlarm } from './alarm'
+import { alarmRinging, onRinging, scheduleAlarm, stopAlarm } from './alarm'
 import { FeedSheet } from './components/FeedSheet'
 import { Home } from './components/Home'
 import { Journal } from './components/Journal'
@@ -59,8 +59,19 @@ export default function App() {
   // Alarme : reprogrammée dès que le dernier biberon ou l'intervalle change (y compris via la synchro).
   const nextTs = nextFeedAt(sorted, s.settings.intervalMin)?.getTime() ?? null
   useEffect(() => {
-    if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.reminders, s.settings.babyName)
-  }, [logged, nextTs, s.reminders, s.settings.babyName])
+    if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.reminders, s.prepMin, s.settings.babyName)
+  }, [logged, nextTs, s.reminders, s.prepMin, s.settings.babyName])
+
+  // Alarme en train de sonner : bandeau pour l'arrêter depuis l'appli.
+  const [ringing, setRinging] = useState(false)
+  useEffect(() => {
+    const check = () => void alarmRinging().then(setRinging)
+    check()
+    const off = onRinging(check)
+    return () => {
+      off()
+    }
+  }, [now])
 
   // Tableur Google : renvoyé quelques secondes après chaque changement (saisie locale ou reçue de l'autre téléphone).
   useEffect(() => {
@@ -84,6 +95,11 @@ export default function App() {
 
   return (
     <div className="app">
+      {ringing && (
+        <button className="ringing" onClick={() => void stopAlarm()}>
+          🔔 Alarme du biberon — <b>Arrêter</b>
+        </button>
+      )}
       {tab === 'home' && <Home s={s} sorted={sorted} now={now} onEdit={openEdit} goSettings={() => setTab('settings')} />}
       {tab === 'journal' && <Journal s={s} sorted={sorted} onEdit={openEdit} />}
       {tab === 'stats' && <Stats s={s} sorted={sorted} now={now} />}

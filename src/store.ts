@@ -17,6 +17,8 @@ export interface State {
   dirty: string[] // fichiers à pousser : 'YYYY-MM.json' ou 'settings.json'
   shas: Record<string, string> // dernier sha vu par fichier distant
   reminders: number[] // rappels avant le prochain biberon, en minutes (0 = à l'heure) — propres à ce téléphone, donc à chaque parent
+  prepMin: number // temps de préparation : l'alarme sonne ce nombre de minutes avant le biberon — propre à ce téléphone
+  homeHidden: string[] // cartes masquées sur l'accueil — propre à ce téléphone
   homeOrder: string[] // ordre des cartes de l'accueil — propre à ce téléphone
   theme: 'auto' | 'light' | 'dark' // propre à ce téléphone
   sync: SyncState
@@ -36,6 +38,8 @@ const load = (): State => {
     dirty: [],
     shas: {},
     reminders: [15, 10, 5, 0],
+    prepMin: 10,
+    homeHidden: ['waste', 'weight'],
     homeOrder: [],
     theme: 'auto',
     sync: { status: 'idle', lastAt: null, error: null },
@@ -92,6 +96,8 @@ export const login = async (p: Profile): Promise<void> => {
 /** Remplace la liste des rappels (minutes avant le biberon, pas de 5, 6 au plus). Mémorisée sur ce téléphone. */
 export const setReminders = (list: number[]) => set({ reminders: cleanReminders(list) })
 
+export const setPrepMin = (m: number) => set({ prepMin: Math.min(60, Math.max(0, Math.round(m / 5) * 5)) })
+export const setHomeHidden = (ids: string[]) => set({ homeHidden: [...new Set(ids)] })
 export const setHomeOrder = (order: string[]) => set({ homeOrder: order })
 
 /** Bascule clair / sombre à partir du thème réellement affiché. */

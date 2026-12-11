@@ -1,5 +1,7 @@
 import { bottlesOf, breastSecs, dayKey, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
-import { setHomeOrder, State, toggleTheme } from '../store'
+import { useState } from 'react'
+import { liveMeasures, METRICS, series, trend } from '../growth/model'
+import { setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
 
@@ -77,10 +79,14 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const wasteAll = [...wasteMap.values()].reduce((a, b) => a + b, 0)
   const dateLabel = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 
+  const alarmAt = nextAt ? new Date(nextAt.getTime() - s.prepMin * 60000) : null
+  const weight = trend(series(liveMeasures(s.measures), 'weightG'))
+  const [editing, setEditing] = useState(false)
   const dark = s.theme === 'dark' || (s.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
   const cards: CardDef[] = [
     {
       id: 'next',
+      title: 'Prochain biberon',
       half: true,
       node: (
         <>
@@ -95,13 +101,6 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           ) : (
             <div className="muted">Après le premier biberon enregistré</div>
           )}
-          <button className="lead" onClick={goSettings} aria-label="Modifier les rappels">
-            <span className="muted">Rappels</span>
-            <span className="tags">
-              {s.reminders.length === 0 && <span className="tag">aucun</span>}
-              {s.reminders.map((m) => <span key={m} className="tag yes">{m ? `−${m} min` : 'à l’heure'}</span>)}
-            </span>
-          </button>
           {pred.prepareMl > 0 && (
             <div className="muted" style={{ marginTop: 8 }}>
               À préparer : <b style={{ color: 'var(--text)' }}>{pred.prepareMl} ml</b>
@@ -111,7 +110,32 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
       ),
     },
     {
+      id: 'reminders',
+      half: true,
+      title: 'Alarme et rappels',
+      node: (
+        <>
+          <h2>Alarme et rappels</h2>
+          <div className="big num">{alarmAt ? hhmm(alarmAt) : '—'}</div>
+          <div className="muted">{alarmAt ? (alarmAt > now ? 'alarme sonore' : 'alarme passée') : 'après le premier biberon'}</div>
+          <div className="row between prep">
+            <button className="step sm" aria-label="Préparation : 5 minutes de moins" disabled={s.prepMin <= 0} onClick={() => setPrepMin(s.prepMin - 5)}>−</button>
+            <span className="prep-v"><b className="num">{s.prepMin} min</b><small>préparation</small></span>
+            <button className="step sm" aria-label="Préparation : 5 minutes de plus" disabled={s.prepMin >= 60} onClick={() => setPrepMin(s.prepMin + 5)}>+</button>
+          </div>
+          <button className="lead" onClick={goSettings} aria-label="Modifier les rappels">
+            <span className="muted">Notifications</span>
+            <span className="tags">
+              {s.reminders.length === 0 && <span className="tag">aucune</span>}
+              {s.reminders.map((m) => <span key={m} className="tag yes">{m ? `−${m} min` : 'à l’heure'}</span>)}
+            </span>
+          </button>
+        </>
+      ),
+    },
+    {
       id: 'today',
+      title: 'Aujourd’hui',
       half: true,
       node: (
         <>
@@ -139,6 +163,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
     },
     {
       id: 'chart',
+      title: 'Consommation du jour',
       node: (
         <>
         <h2>Consommation du jour</h2>
@@ -148,6 +173,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
     },
     {
       id: 'list',
+      title: 'Biberons du jour',
       node: (
         <>
         <div className="row between">
@@ -155,6 +181,38 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           <span className="tag" style={{ marginBottom: 8 }}>{vitD ? 'Vit. D donnée ✓' : 'Vit. D à donner'}</span>
         </div>
         {rows.length ? <FeedList rows={rows} onEdit={onEdit} /> : <div className="muted">Rien pour l’instant aujourd’hui.</div>}
+        </>
+      ),
+    },
+    {
+      id: 'waste',
+      half: true,
+      title: 'Lait non bu',
+      node: (
+        <>
+          <h2>Lait non bu</h2>
+          <div className="big num">{wasteToday} <small>ml</small></div>
+          <div className="muted">aujourd’hui · cumul {wasteAll} ml</div>
+        </>
+      ),
+    },
+    {
+      id: 'weight',
+      half: true,
+      title: 'Poids',
+      node: (
+        <>
+          <h2>Poids</h2>
+          {weight ? (
+            <>
+              <div className="big num">{METRICS[0].fmt(weight.last.value).replace(' kg', '')} <small>kg</small></div>
+              <div className="muted">
+                {weight.delta != null ? `${weight.delta >= 0 ? '+' : '−'}${METRICS[0].fmtDelta(Math.abs(weight.delta))} en ${weight.days} j` : 'première pesée'}
+              </div>
+            </>
+          ) : (
+            <div className="muted">Aucune pesée (onglet Poids)</div>
+          )}
         </>
       ),
     },
@@ -185,7 +243,26 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
         </div>
       </div>
 
-      <SortableCards cards={cards} order={s.homeOrder} onOrder={setHomeOrder} />
+      <SortableCards
+        cards={cards.filter((c) => !s.homeHidden.includes(c.id))}
+        order={s.homeOrder.length ? s.homeOrder : ['next', 'today', 'reminders', 'chart', 'list']}
+        onOrder={setHomeOrder}
+        editing={editing}
+        onRemove={(id) => setHomeHidden([...s.homeHidden, id])}
+      />
+      {editing && (
+        <div className="card tray">
+          <h2>Cartes disponibles</h2>
+          <div className="tags">
+            {cards.filter((c) => s.homeHidden.includes(c.id)).map((c) => (
+              <button key={c.id} className="tag add" onClick={() => setHomeHidden(s.homeHidden.filter((x) => x !== c.id))}>+ {c.title}</button>
+            ))}
+            {cards.every((c) => !s.homeHidden.includes(c.id)) && <span className="muted">Toutes les cartes sont affichées.</span>}
+          </div>
+          <div className="muted" style={{ marginTop: 8 }}>× pour retirer une carte · appui long pour la déplacer</div>
+        </div>
+      )}
+      <button className="btn ghost custom" onClick={() => setEditing(!editing)}>{editing ? 'Terminé' : 'Personnaliser l’accueil'}</button>
     </div>
   )
 }

@@ -81,7 +81,7 @@ export function SettingsPage({ s }: { s: State }) {
         {s.reminders.length < 6 && (
           <button className="btn" onClick={() => setReminders([...s.reminders, (s.reminders.length ? Math.max(...s.reminders) : 0) + 5])}>+ Ajouter un rappel</button>
         )}
-        <div className="muted">Une notification par rappel. Propres à ce téléphone et mémorisés : chaque parent règle les siens.</div>
+        <div className="muted">Une notification par rappel. L’alarme sonore (biberon − temps de préparation) se règle sur l’accueil, carte « Alarme et rappels ». Réglages propres à ce téléphone : chaque parent a les siens.</div>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 export interface CardDef {
   id: string
+  title?: string
   half?: boolean // demi-largeur : deux cartes « half » voisines partagent une ligne
   node: ReactNode
 }
@@ -10,7 +11,7 @@ const HOLD_MS = 350
 const SLOP = 8
 
 /** Cartes réorganisables au doigt : appui long n'importe où sur la carte, ou glisser la poignée. */
-export function SortableCards({ cards, order, onOrder }: { cards: CardDef[]; order: string[]; onOrder: (o: string[]) => void }) {
+export function SortableCards({ cards, order, onOrder, editing, onRemove }: { cards: CardDef[]; order: string[]; onOrder: (o: string[]) => void; editing?: boolean; onRemove?: (id: string) => void }) {
   const ids = [...order.filter((id) => cards.some((c) => c.id === id)), ...cards.map((c) => c.id).filter((id) => !order.includes(id))]
   const [live, setLive] = useState<string[] | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -97,6 +98,7 @@ export function SortableCards({ cards, order, onOrder }: { cards: CardDef[]; ord
 
   const onPointerDown = (id: string) => (e: React.PointerEvent<HTMLDivElement>) => {
     if (d.current || (e.pointerType === 'mouse' && e.button !== 0)) return
+    if ((e.target as HTMLElement).closest('.card-x')) return
     const grip = !!(e.target as HTMLElement).closest('.grip')
     const sx = e.clientX
     const sy = e.clientY
@@ -144,7 +146,7 @@ export function SortableCards({ cards, order, onOrder }: { cards: CardDef[]; ord
 
   return (
     <div
-      className={`sortable${dragId ? ' sorting' : ''}`}
+      className={`sortable${dragId ? ' sorting' : ''}${editing ? ' editing' : ''}`}
       ref={box}
       onClickCapture={(e) => {
         if (swallow.current) {
@@ -161,6 +163,9 @@ export function SortableCards({ cards, order, onOrder }: { cards: CardDef[]; ord
             <span className="grip" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg>
             </span>
+            {editing && onRemove && (
+              <button className="card-x" aria-label="Retirer cette carte de l’accueil" onClick={() => onRemove(id)}>×</button>
+            )}
             {c.node}
           </div>
         )
