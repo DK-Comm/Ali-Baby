@@ -9,6 +9,7 @@ Application Android de suivi des biberons d'un nouveau-né, partagée entre les 
 - **Deux curseurs dans le même biberon**, 0 à 300 ml par pas de 5 ml : quantité préparée, puis niveau restant. Bu = préparé − reste.
 - **Compléments** : plusieurs biberons dans une même session (pics de croissance), sans décaler l'alarme.
 - **Bandeau biberon repliable** : languette à tirer vers le haut / le bas (ou appui, ou geste retour) ; cases Urine / Selle / Vit. D / Nombril, température et observation (saisie ou dictée) visibles en permanence, même avant de lancer le biberon.
+- **Réinitialiser** (Réglages, confirmation en deux étapes) : efface biberons et mesures sur les deux téléphones, garde les réglages. Le tableur Google fige les lignes déjà écrites et les nouvelles saisies s’ajoutent à la suite.
 - **Accueil personnalisable** : cartes réorganisables par glisser-déposer (appui long ou poignée), ajout / retrait de cartes (« Personnaliser l’accueil »), le tout mémorisé par téléphone ; bouton clair / sombre.
 - **Alarme sonore** : à l’heure du biberon moins le temps de préparation (réglable sur l’accueil, par téléphone). Module Android natif (`android/app/src/main/java/com/dkcomm/alibaby/Alarm*.java`) : sonne sur le flux « alarme », en boucle, 3 min au plus ; les rappels 15 / 10 / 5 min restent de simples notifications.
 - **Sein** : un chrono par côté (gauche, droit) affiché en temps réel, début / fin d'un appui ; molettes pour corriger.

@@ -4,7 +4,7 @@ import { exportXlsx } from '../exportXlsx'
 import { liveMeasures } from '../growth/model'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
-import { logout, saveSettings, setReminders, State, syncNow } from '../store'
+import { logout, resetData, saveSettings, setReminders, State, syncNow } from '../store'
 
 export function SettingsPage({ s }: { s: State }) {
   const st = s.settings
@@ -16,6 +16,8 @@ export function SettingsPage({ s }: { s: State }) {
   useEffect(() => onSheetStatus(() => setSheet(sheetStatus())), [])
   const sorted = liveFeeds(s.feeds)
   const setSheetUrl = (url: string) => saveSettings({ sheetUrl: url.trim(), sheetKey: st.sheetKey || `${newId()}-${newId()}` })
+  const [reset, setReset] = useState<0 | 1 | 2>(0)
+  const nMeasures = liveMeasures(s.measures).length
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0))
 
   return (
@@ -147,6 +149,45 @@ export function SettingsPage({ s }: { s: State }) {
           <button className="btn danger grow" onClick={() => confirm('Se déconnecter ? Les données restent sur ce téléphone.') && logout()}>Changer d’utilisateur</button>
         </div>
       </div>
+
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <h2>Réinitialiser</h2>
+        <div className="muted">Efface tous les biberons et toutes les mesures de l’appli, sur les deux téléphones. Les réglages et le tableur Google sont conservés.</div>
+        <button className="btn danger" onClick={() => setReset(1)}>Réinitialiser les données</button>
+      </div>
+
+      {reset > 0 && (
+        <div className="modal" role="dialog" aria-modal="true" aria-label="Réinitialiser les données" onClick={() => setReset(0)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            {reset === 1 ? (
+              <>
+                <h3>Vous êtes sur le point d’effacer toutes les données</h3>
+                <p>
+                  <b>{sorted.length} session{sorted.length > 1 ? 's' : ''}</b> de biberon / sein et <b>{nMeasures} mesure{nMeasures > 1 ? 's' : ''}</b> de croissance seront supprimées de l’appli, sur ce téléphone et sur celui de l’autre parent.
+                </p>
+                <p className={st.sheetUrl ? 'muted' : 'note err'}>
+                  {st.sheetUrl
+                    ? 'Le tableur Google n’est pas touché : il garde tout l’historique, et les prochaines saisies s’ajouteront à la suite.'
+                    : 'Aucun tableur Google n’est relié : rien ne sera conservé. Fais d’abord une sauvegarde .xlsx (carte « Tableur Google »).'}
+                </p>
+                <div className="row">
+                  <button className="btn grow" onClick={() => setReset(0)}>Annuler</button>
+                  <button className="btn danger grow" onClick={() => setReset(2)}>Continuer</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h3>Êtes-vous sûr de vouloir tout supprimer ?</h3>
+                <p>Cette action est définitive : les données effacées ne pourront pas être récupérées dans l’appli.</p>
+                <div className="row">
+                  <button className="btn grow" onClick={() => setReset(0)}>Non, annuler</button>
+                  <button className="btn danger solid grow" onClick={() => { resetData(); setReset(0) }}>Oui, tout effacer</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

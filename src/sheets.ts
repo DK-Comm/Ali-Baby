@@ -41,6 +41,7 @@ export const pushSheet = async (sorted: Feed[], settings: Settings, measures: Me
   if (!settings.sheetUrl) return
   const body = JSON.stringify({
     key: settings.sheetKey,
+    resetAt: settings.resetAt || '',
     checkColumns: CHECK_COLUMNS,
     journal: journalTable(sorted, settings),
     synth: synthTable(sorted, settings),
@@ -54,7 +55,7 @@ export const pushSheet = async (sorted: Feed[], settings: Settings, measures: Me
     const j = await r.json()
     if (!j.ok) throw new Error(j.error ?? 'réponse inattendue du script')
     localStorage.setItem(HASH_KEY, h)
-    setStatus({ at: new Date().toISOString(), ok: true, message: `${j.rows} lignes écrites` })
+    setStatus({ at: new Date().toISOString(), ok: true, message: `${j.rows} lignes écrites${j.archived ? ` · ${j.archived} lignes d’archive conservées` : ''}` })
   } catch (e) {
     setStatus({ at: new Date().toISOString(), ok: false, message: (e as Error).message })
   }

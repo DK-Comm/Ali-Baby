@@ -47,6 +47,7 @@ export interface Settings {
   doseTable: DoseStep[]
   sheetUrl: string // URL du script Apps Script du tableur Google ('' = désactivé)
   sheetKey: string // clé partagée avec le script
+  resetAt: string // date de la dernière réinitialisation ('' si aucune) : le tableur fige ce qui précède
   updatedAt: string
 }
 
@@ -78,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   doseTable: DEFAULT_DOSE_TABLE,
   sheetUrl: '',
   sheetKey: '',
+  resetAt: '',
   updatedAt: '1970-01-01T00:00:00.000Z',
 }
 

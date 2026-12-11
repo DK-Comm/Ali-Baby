@@ -150,6 +150,22 @@ export const saveSettings = (patch: Partial<Settings>) => {
   void syncNow()
 }
 
+/**
+ * Réinitialisation : efface tous les biberons et toutes les mesures, sur ce téléphone et (via la synchro)
+ * sur l'autre. Les réglages sont conservés. Le tableur Google garde l'historique : la date de
+ * réinitialisation lui est transmise et il fige les lignes déjà écrites.
+ */
+export const resetData = () => {
+  const now = new Date().toISOString()
+  const feeds: Record<string, Feed> = {}
+  for (const f of Object.values(state.feeds)) feeds[f.id] = { ...f, deleted: true, updatedAt: now }
+  const measures: Record<string, Measure> = {}
+  for (const m of Object.values(state.measures)) measures[m.id] = { ...m, deleted: true, updatedAt: now }
+  const files = new Set([...state.dirty, 'settings.json', 'growth.json', ...Object.values(state.feeds).map(fileOf)])
+  set({ feeds, measures, settings: { ...state.settings, resetAt: now, weightG: null, updatedAt: now }, dirty: [...files] })
+  void syncNow()
+}
+
 // ---------- Silo Poids ----------
 
 const GROWTH_FILE = 'growth.json'

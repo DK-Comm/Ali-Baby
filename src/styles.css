@@ -316,3 +316,10 @@ button.lead { width: 100%; text-align: left; }
 .mic svg { width: 20px; height: 20px; }
 .mic.rec { background: var(--crit); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .dock > :not(.dock-tab) { animation: none; } }
+
+/* Fenêtre de confirmation */
+.modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: grid; place-items: center; padding: 20px; z-index: 60; }
+.modal-box { background: var(--surface); border-radius: var(--r); padding: 20px; max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.modal-box h3 { font-size: 18px; line-height: 1.25; }
+.modal-box p { margin: 0; font-size: 15px; }
+.btn.danger.solid { background: var(--crit); color: #fff; }
