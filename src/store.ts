@@ -14,6 +14,7 @@ export interface State {
   feeds: Record<string, Feed>
   dirty: string[] // fichiers à pousser : 'YYYY-MM.json' ou 'settings.json'
   shas: Record<string, string> // dernier sha vu par fichier distant
+  leadMin: number // avance de l'alarme avant le prochain biberon — propre à ce téléphone, donc à chaque parent
   sync: SyncState
 }
 
@@ -26,6 +27,7 @@ const load = (): State => {
     feeds: {},
     dirty: [],
     shas: {},
+    leadMin: 10,
     sync: { status: 'idle', lastAt: null, error: null },
   }
   try {
@@ -68,6 +70,9 @@ export const login = async (p: Profile): Promise<void> => {
   set({ profile: p, shas: {} })
   await syncNow()
 }
+
+/** Avance de l'alarme (0 à 60 min, par pas de 5). Mémorisée sur ce téléphone : la dernière valeur reste la base. */
+export const setLeadMin = (min: number) => set({ leadMin: Math.min(60, Math.max(0, Math.round(min / 5) * 5)) })
 
 export const logout = () => set({ profile: null })
 

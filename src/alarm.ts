@@ -33,13 +33,15 @@ const init = (): Promise<boolean> => {
 }
 
 /** Programme l'alarme du prochain biberon (ou l'annule si `at` est nul ou déjà passé). */
-export const scheduleAlarm = async (at: Date | null, babyName: string): Promise<void> => {
+export const scheduleAlarm = async (feedAt: Date | null, leadMin: number, babyName: string): Promise<void> => {
+  // L'alarme sonne `leadMin` minutes avant l'heure du biberon : le temps de préparer et de chauffer.
+  const at = feedAt ? new Date(feedAt.getTime() - leadMin * 60000) : null
   const key = at ? String(at.getTime()) : ''
   if (key === lastKey) return
   lastKey = key
   const ok = await init().catch(() => false)
   const title = babyName ? `Biberon de ${babyName}` : 'Heure du biberon'
-  const body = at ? `Prévu à ${hhmm(at)}` : ''
+  const body = feedAt ? `Prévu à ${hhmm(feedAt)}${leadMin ? ` · dans ${leadMin} min` : ''}` : ''
   const future = at && at.getTime() > Date.now() + 1000
 
   if (!Capacitor.isNativePlatform()) {

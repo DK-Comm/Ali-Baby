@@ -1,5 +1,5 @@
 import { ageDays, bottlesOf, dayKey, Feed, fmtAge, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
-import { State } from '../store'
+import { setLeadMin, State } from '../store'
 import { DayChart } from './Charts'
 
 export function FeedList({ rows, onEdit }: { rows: Row[]; onEdit: (f: Feed) => void }) {
@@ -99,6 +99,16 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           ) : (
             <div className="muted">Après le premier biberon enregistré</div>
           )}
+          <div className="lead">
+            <span className="muted">
+              Alarme {s.leadMin ? `${s.leadMin} min avant` : 'à l’heure'}
+              {nextAt ? ` · ${hhmm(new Date(nextAt.getTime() - s.leadMin * 60000))}` : ''}
+            </span>
+            <span className="row" style={{ gap: 6 }}>
+              <button className="step sm" aria-label="Alarme 5 minutes plus tard" disabled={s.leadMin <= 0} onClick={() => setLeadMin(s.leadMin - 5)}>−</button>
+              <button className="step sm" aria-label="Alarme 5 minutes plus tôt" disabled={s.leadMin >= 60} onClick={() => setLeadMin(s.leadMin + 5)}>+</button>
+            </span>
+          </div>
           {pred.prepareMl > 0 && (
             <div className="muted" style={{ marginTop: 8 }}>
               À préparer : <b style={{ color: 'var(--text)' }}>{pred.prepareMl} ml</b>

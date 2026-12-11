@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
-import { logout, saveSettings, State, syncNow } from '../store'
+import { logout, saveSettings, setLeadMin, State, syncNow } from '../store'
 
 export function SettingsPage({ s }: { s: State }) {
   const st = s.settings
@@ -48,6 +48,16 @@ export function SettingsPage({ s }: { s: State }) {
           <input className="input num" type="number" inputMode="numeric" min={30} max={480} step={5} value={st.intervalMin} onChange={(e) => saveSettings({ intervalMin: Math.min(480, Math.max(30, num(e.target.value))) })} />
         </label>
         <div className="muted">Sert au calcul du prochain biberon et de l’alarme.</div>
+        <div className="row between">
+          <span>
+            <b>Avance de l’alarme : {s.leadMin} min</b>
+            <div className="muted">Temps de préparation. Propre à ce téléphone, mémorisé d’une fois sur l’autre.</div>
+          </span>
+          <span className="row" style={{ gap: 6 }}>
+            <button className="step sm" aria-label="Avance moins 5 minutes" disabled={s.leadMin <= 0} onClick={() => setLeadMin(s.leadMin - 5)}>−</button>
+            <button className="step sm" aria-label="Avance plus 5 minutes" disabled={s.leadMin >= 60} onClick={() => setLeadMin(s.leadMin + 5)}>+</button>
+          </span>
+        </div>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

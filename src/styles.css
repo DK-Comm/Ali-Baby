@@ -236,3 +236,6 @@ table.journal tr.dayrow td { background: none; font-weight: 700; padding-top: 16
 .tag.no { opacity: 0.55; text-decoration: line-through; }
 .s-cumul { font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
 .s-notes { font-size: 13.5px; color: var(--text-2); border-top: 1px solid var(--line); padding-top: 8px; }
+.step.sm { width: 38px; height: 38px; font-size: 20px; flex: none; }
+.step:disabled { opacity: 0.4; }
+.lead { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
