@@ -1,6 +1,7 @@
 import { DEFAULT_DOSE_TABLE, DoseStep, fmtAgeExact, recommendedMl } from '../model'
 import { useEffect, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
+import { AlarmCheck } from './AlarmCheck'
 import { liveMeasures } from '../growth/model'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
@@ -108,6 +109,8 @@ export function SettingsPage({ s }: { s: State }) {
         )}
         <div className="muted">Une notification par rappel. L’alarme sonore (biberon − temps de préparation) se règle sur l’accueil, carte « Alarme et rappels ». Réglages propres à ce téléphone : chaque parent a les siens.</div>
       </div>
+
+      <AlarmCheck />
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h2>Dose quotidienne recommandée</h2>

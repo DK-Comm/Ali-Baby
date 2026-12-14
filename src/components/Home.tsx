@@ -1,3 +1,4 @@
+import { AlarmWarning } from './AlarmCheck'
 import { bottlesOf, breastSecs, dayKey, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
 import { Fragment, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
@@ -133,6 +134,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
       node: (
         <>
           <h2>Alarme et rappels</h2>
+          <AlarmWarning onFix={goSettings} />
           <div className="big num">{alarmAt ? hhmm(alarmAt) : '—'}</div>
           <div className="muted">{alarmAt ? (alarmAt > now ? 'alarme sonore' : 'alarme passée') : 'après le premier biberon'}</div>
           <div className="row between prep">

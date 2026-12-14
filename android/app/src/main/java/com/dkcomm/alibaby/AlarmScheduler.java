@@ -9,25 +9,33 @@ import android.content.SharedPreferences;
 /** Alarme sonore du prochain biberon (heure du biberon moins le temps de préparation). */
 final class AlarmScheduler {
     static final String PREFS = "bottle_alarm";
+    private static final int RC_FIRE = 4201;
+    private static final int RC_TEST = 4205;
 
     private AlarmScheduler() {}
 
-    private static PendingIntent firePi(Context c) {
+    private static PendingIntent firePi(Context c, int rc, String title, String body) {
         Intent i = new Intent(c, AlarmReceiver.class).setAction(AlarmReceiver.ACTION_FIRE);
-        return PendingIntent.getBroadcast(c, 4201, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (title != null) i.putExtra("title", title);
+        if (body != null) i.putExtra("body", body);
+        return PendingIntent.getBroadcast(c, rc, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     static void schedule(Context c, long at, String title, String body) {
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         p.edit().putLong("at", at).putString("title", title).putString("body", body).apply();
         AlarmService.stop(c);
-        set(c, at);
+        set(c, at, firePi(c, RC_FIRE, title, body));
     }
 
-    static void set(Context c, long at) {
+    /** Alarme d'essai, indépendante de la vraie alarme du biberon. */
+    static void test(Context c, long at) {
+        set(c, at, firePi(c, RC_TEST, "Test de l'alarme", "Si tu entends ceci, l'alarme du biberon fonctionne."));
+    }
+
+    private static void set(Context c, long at, PendingIntent fire) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
-        PendingIntent fire = firePi(c);
         PendingIntent show = PendingIntent.getActivity(c, 4202, new Intent(c, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {
             // Réveil « horloge » : exact, passe le mode économie d'énergie, visible dans la barre d'état.
@@ -37,16 +45,22 @@ final class AlarmScheduler {
         }
     }
 
+    static long next(Context c) {
+        long at = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("at", 0);
+        return at > System.currentTimeMillis() ? at : 0;
+    }
+
     static void cancel(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        if (am != null) am.cancel(firePi(c));
+        if (am != null) am.cancel(firePi(c, RC_FIRE, null, null));
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
         AlarmService.stop(c);
     }
 
-    /** Après un redémarrage du téléphone : les alarmes système sont perdues, on reprogramme. */
+    /** Après un redémarrage ou une mise à jour : les alarmes système sont perdues, on reprogramme. */
     static void restore(Context c) {
-        long at = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("at", 0);
-        if (at > System.currentTimeMillis()) set(c, at);
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long at = p.getLong("at", 0);
+        if (at > System.currentTimeMillis()) set(c, at, firePi(c, RC_FIRE, p.getString("title", null), p.getString("body", null)));
     }
 }

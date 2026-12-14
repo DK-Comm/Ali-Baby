@@ -12,8 +12,18 @@ public class AlarmReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_FIRE.equals(action)) {
-            ContextCompat.startForegroundService(context, new Intent(context, AlarmService.class).setAction(AlarmService.ACTION_RING));
-        } else if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
+            String title = intent.getStringExtra("title");
+            String body = intent.getStringExtra("body");
+            Intent ring = new Intent(context, AlarmService.class).setAction(AlarmService.ACTION_RING);
+            if (title != null) ring.putExtra("title", title);
+            if (body != null) ring.putExtra("body", body);
+            try {
+                ContextCompat.startForegroundService(context, ring);
+            } catch (RuntimeException e) {
+                // Le système refuse le service (économie d'énergie…) : notification d'alarme avec sonnerie, au minimum.
+                AlarmService.fallbackNotify(context, title, body);
+            }
+        } else if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             AlarmScheduler.restore(context);
         }
     }

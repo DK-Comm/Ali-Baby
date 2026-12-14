@@ -1,12 +1,25 @@
 package com.dkcomm.alibaby;
 
+import android.Manifest;
+import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
-@CapacitorPlugin(name = "BottleAlarm")
+@CapacitorPlugin(name = "BottleAlarm", permissions = { @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }) })
 public class AlarmPlugin extends Plugin {
 
     @PluginMethod
@@ -38,5 +51,88 @@ public class AlarmPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("ringing", AlarmService.ringing);
         call.resolve(ret);
+    }
+
+    /** Fait sonner une alarme d'essai dans `in` secondes (10 par défaut). */
+    @PluginMethod
+    public void test(PluginCall call) {
+        int in = call.getInt("in", 10);
+        AlarmScheduler.test(getContext(), System.currentTimeMillis() + in * 1000L);
+        call.resolve();
+    }
+
+    /** Demande l'autorisation des notifications (Android 13 et plus). */
+    @PluginMethod
+    public void requestNotifications(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) {
+            diagnose(call);
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "afterNotifications");
+    }
+
+    @PermissionCallback
+    private void afterNotifications(PluginCall call) {
+        diagnose(call);
+    }
+
+    /** État de tout ce qui peut empêcher l'alarme ou les rappels. */
+    @PluginMethod
+    public void diagnose(PluginCall call) {
+        Context c = getContext();
+        AlarmService.channels(c);
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        JSObject r = new JSObject();
+        r.put("sdk", Build.VERSION.SDK_INT);
+        r.put("maker", Build.MANUFACTURER);
+        r.put("notifications", nm == null || nm.areNotificationsEnabled());
+        r.put("alarmChannel", channelOn(nm, AlarmService.CHANNEL));
+        r.put("reminderChannel", channelOn(nm, "biberon"));
+        r.put("exact", Build.VERSION.SDK_INT < 31 || am == null || am.canScheduleExactAlarms());
+        r.put("battery", pm == null || pm.isIgnoringBatteryOptimizations(c.getPackageName()));
+        r.put("fullScreen", Build.VERSION.SDK_INT < 34 || nm == null || nm.canUseFullScreenIntent());
+        r.put("nextAlarm", AlarmScheduler.next(c));
+        call.resolve(r);
+    }
+
+    private static boolean channelOn(NotificationManager nm, String id) {
+        if (nm == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
+        NotificationChannel ch = nm.getNotificationChannel(id);
+        return ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
+    /** Ouvre l'écran système qui règle le point bloquant. */
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        Context c = getContext();
+        String what = call.getString("what", "app");
+        Uri pkg = Uri.parse("package:" + c.getPackageName());
+        Intent i;
+        switch (what) {
+            case "notifications":
+                i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName());
+                break;
+            case "exact":
+                i = Build.VERSION.SDK_INT >= 31 ? new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) : null;
+                break;
+            case "battery":
+                i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg);
+                break;
+            case "fullScreen":
+                i = Build.VERSION.SDK_INT >= 34 ? new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) : null;
+                break;
+            default:
+                i = null;
+        }
+        if (i == null) i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            c.startActivity(i);
+        } catch (Exception e) {
+            c.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+        call.resolve();
     }
 }

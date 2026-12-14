@@ -9,6 +9,22 @@ interface BottleAlarmPlugin {
   cancel(): Promise<void>
   stop(): Promise<void>
   status(): Promise<{ ringing: boolean }>
+  test(o: { in: number }): Promise<void>
+  requestNotifications(): Promise<Diagnosis>
+  diagnose(): Promise<Diagnosis>
+  openSettings(o: { what: SettingKey }): Promise<void>
+}
+export type SettingKey = 'notifications' | 'exact' | 'battery' | 'fullScreen' | 'app'
+export interface Diagnosis {
+  sdk: number
+  maker: string
+  notifications: boolean
+  alarmChannel: boolean
+  reminderChannel: boolean
+  exact: boolean
+  battery: boolean
+  fullScreen: boolean
+  nextAlarm: number
 }
 // Module natif Android : vraie alarme (flux « alarme », en boucle), pour réveiller la nuit.
 const BottleAlarm = registerPlugin<BottleAlarmPlugin>('BottleAlarm')
@@ -29,9 +45,14 @@ const init = (): Promise<boolean> => {
       if (Notification.permission === 'default') await Notification.requestPermission()
       return Notification.permission === 'granted'
     }
+    // Autorisation des notifications (Android 13+) demandée par le module natif, puis par le plugin.
+    await BottleAlarm.requestNotifications().catch(() => null)
     let perm = await LocalNotifications.checkPermissions()
     if (perm.display !== 'granted') perm = await LocalNotifications.requestPermissions()
-    if (perm.display !== 'granted') return false
+    if (perm.display !== 'granted') {
+      ready = null // redemander à la prochaine occasion (après réglage dans Android)
+      return false
+    }
     await LocalNotifications.createChannel({
       id: CHANNEL,
       name: 'Prochain biberon',
@@ -124,5 +145,61 @@ export const scheduleAlarm = async (feedAt: Date | null, reminders: number[], pr
   if (plan.length)
     await LocalNotifications.schedule({
       notifications: plan.map((r) => ({ id: r.id, title: r.title, body: r.body, channelId: CHANNEL, schedule: { at: r.at, allowWhileIdle: true } })),
-    })
+    }).catch(() => {})
+}
+
+// ---- Diagnostic et essais (Réglages) ----
+
+const native = () => Capacitor.isNativePlatform()
+
+/** Points bloquants, dans l'ordre où les régler. */
+export const PROBLEMS: { key: keyof Diagnosis; setting: SettingKey; label: string; help: string }[] = [
+  { key: 'notifications', setting: 'notifications', label: 'Notifications autorisées', help: 'Sans elles, ni rappel ni alarme visibles.' },
+  { key: 'alarmChannel', setting: 'notifications', label: 'Catégorie « Alarme du biberon » active', help: 'Désactivée dans les notifications de l’appli.' },
+  { key: 'reminderChannel', setting: 'notifications', label: 'Catégorie « Prochain biberon » active', help: 'Ce sont les rappels 15 / 10 / 5 min.' },
+  { key: 'exact', setting: 'exact', label: 'Alarmes et rappels à l’heure exacte', help: 'Sinon Android peut décaler les rappels.' },
+  { key: 'battery', setting: 'battery', label: 'Pas de restriction de batterie', help: 'Sur Samsung, une appli « en veille » ne sonne plus.' },
+  { key: 'fullScreen', setting: 'fullScreen', label: 'Alarme en plein écran', help: 'Allume l’écran verrouillé comme le réveil.' },
+]
+
+export const diagnose = async (): Promise<Diagnosis | null> => (native() ? BottleAlarm.diagnose().catch(() => null) : null)
+export const problemCount = (d: Diagnosis | null) => (d ? PROBLEMS.filter((p) => !d[p.key]).length : 0)
+
+export const fixSetting = async (what: SettingKey) => {
+  if (!native()) return
+  if (what === 'notifications') {
+    const d = await BottleAlarm.requestNotifications().catch(() => null)
+    ready = null
+    if (d && d.notifications && d.alarmChannel && d.reminderChannel) return
+  }
+  await BottleAlarm.openSettings({ what }).catch(() => {})
+}
+
+/** Alarme d'essai dans `sec` secondes (vraie sonnerie, sans toucher à l'alarme du biberon). */
+export const testAlarm = async (sec = 10) => {
+  if (native()) return BottleAlarm.test({ in: sec })
+  setTimeout(() => {
+    webRinging = true
+    ringListeners.forEach((l) => l())
+  }, sec * 1000)
+}
+
+/** Rappel d'essai dans `sec` secondes, dans le panneau de notifications. */
+export const testReminder = async (sec = 10): Promise<boolean> => {
+  ready = null
+  const ok = await init().catch(() => false)
+  if (!ok) return false
+  if (!native()) {
+    setTimeout(() => new Notification('Test du rappel', { body: 'Les rappels du biberon s’affichent bien.' }), sec * 1000)
+    return true
+  }
+  await LocalNotifications.schedule({
+    notifications: [{ id: 1999, title: 'Test du rappel', body: 'Les rappels du biberon s’affichent bien.', channelId: CHANNEL, schedule: { at: new Date(Date.now() + sec * 1000), allowWhileIdle: true } }],
+  })
+  return true
+}
+
+/** À appeler au retour dans l'appli : reprogramme tout (après un réglage Android modifié). */
+export const rescheduleAll = () => {
+  lastKey = ''
 }
