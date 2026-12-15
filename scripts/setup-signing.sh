@@ -18,18 +18,20 @@ GH="$(command -v gh || true)"
 echo "  OK (gh : $GH)"
 
 TMP="$(mktemp -d)" || fail "impossible de créer un dossier temporaire."
-trap 'rm -rf "$TMP"' EXIT
+trap 'cd / && rm -rf "$TMP"' EXIT
+# On travaille dans le dossier temporaire avec des noms relatifs : sous Git Bash, openssl ne comprend pas les chemins « /tmp/... ».
+cd "$TMP" || fail "impossible d'ouvrir le dossier temporaire."
 PASS="$(openssl rand -hex 24)" || fail "openssl rand."
 
 step "Création de la clé de signature"
-openssl req -x509 -newkey rsa:2048 -nodes -keyout "$TMP/k.pem" -out "$TMP/c.pem" -days 10000 -subj "/CN=Ali-Baby" 2>"$TMP/err" \
-  || { cat "$TMP/err"; fail "openssl req (création du certificat)."; }
-openssl pkcs12 -export -inkey "$TMP/k.pem" -in "$TMP/c.pem" -name alibaby -out "$TMP/k.p12" -passout "pass:$PASS" 2>"$TMP/err" \
-  || { cat "$TMP/err"; fail "openssl pkcs12 (création du fichier de clé)."; }
+openssl req -x509 -newkey rsa:2048 -nodes -keyout k.pem -out c.pem -days 10000 -subj "/CN=Ali-Baby" 2>err \
+  || { cat err; fail "openssl req (création du certificat)."; }
+openssl pkcs12 -export -inkey k.pem -in c.pem -name alibaby -out k.p12 -passout "pass:$PASS" 2>err \
+  || { cat err; fail "openssl pkcs12 (création du fichier de clé)."; }
 echo "  OK"
 
 step "Enregistrement dans les secrets GitHub de $REPO"
-base64 < "$TMP/k.p12" | tr -d '\r\n' | "$GH" secret set KEYSTORE_B64 --repo "$REPO" || fail "gh secret set KEYSTORE_B64."
+base64 < k.p12 | tr -d '\r\n' | "$GH" secret set KEYSTORE_B64 --repo "$REPO" || fail "gh secret set KEYSTORE_B64."
 printf '%s' "$PASS" | "$GH" secret set KEYSTORE_PASSWORD --repo "$REPO" || fail "gh secret set KEYSTORE_PASSWORD."
 "$GH" secret list --repo "$REPO"
 
