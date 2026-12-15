@@ -377,3 +377,12 @@ button.lead { width: 100%; text-align: left; }
 .diag-txt { flex: 1; display: flex; flex-direction: column; font-size: 14.5px; }
 .diag-txt small { color: var(--text-2); font-size: 12.5px; }
 .btn.sm { padding: 6px 12px; font-size: 13px; }
+.chart .bar.open { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.chart .hour-t { stroke: var(--text-2); stroke-width: 1; opacity: 0.5; }
+.chart .hr-t { font-size: 9.5px; fill: var(--text); }
+.chart .laps-t { font-size: 9.5px; }
+.chart-sum { font-size: 14px; margin: -2px 0 4px; }
+.chart-sum b { font-size: 17px; }
+/* Accueil au centre du menu, mis en avant */
+.nav button.home-tab svg { width: 30px; height: 30px; padding: 6px; box-sizing: content-box; border-radius: 50%; background: var(--surface-2); margin-top: -18px; border: 3px solid var(--surface); }
+.nav button.home-tab.on svg { background: var(--accent); color: #fff; }

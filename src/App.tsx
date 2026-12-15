@@ -17,9 +17,9 @@ import { blankFeed, getState, saveFeed, syncNow, useStore, setDockOpen, setGrowt
 
 type Tab = 'home' | 'journal' | 'stats' | 'growth' | 'settings'
 const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'home', label: 'Accueil', icon: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
   { id: 'journal', label: 'Journal', icon: 'M4 5h16M4 12h16M4 19h16' },
   { id: 'stats', label: 'Stats', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
+  { id: 'home', label: 'Accueil', icon: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
   { id: 'growth', label: 'Poids', icon: 'M3 17l5-6 4 3 5-8 4 5M3 21h18' },
   { id: 'settings', label: 'Réglages', icon: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2' },
 ]
@@ -129,7 +129,7 @@ export default function App() {
       {tab === 'home' && !sheet && <Dock s={s} sorted={sorted} now={now} onStart={start} onDetails={openEdit} open={s.dockOpen} onOpen={setDockOpen} />}
       <nav className="nav">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+          <button key={t.id} className={`${tab === t.id ? 'on' : ''}${t.id === 'home' ? ' home-tab' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={t.icon} /></svg>
             {t.label}
           </button>
