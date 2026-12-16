@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { hhmm, isOpen, Row } from '../model'
+import { fmtDur, hhmm, isOpen, Row } from '../model'
 
 const W = 340
 const PL = 30
@@ -68,7 +68,9 @@ export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number |
     const p = bars[best]
     setHot(best)
     const laps = p.r.lapsMin != null ? ` · laps ${fmtLaps(p.r.lapsMin)}` : ''
-    show(p.cx, y(p.v), `${hhmm(p.r.ts)} · ${p.open ? `${p.v} ml prép.` : `${p.v} ml bu`}${laps}`)
+    const sein = p.r.breastMin ? ` · sein ${fmtDur((p.r.breastL ?? p.r.breastMin * 60) + (p.r.breastR ?? 0))}` : ''
+    const bib = p.v === 0 && p.r.breastMin && !p.open ? '' : ` · ${p.open ? `${p.v} ml prép.` : `${p.v} ml bu`}`
+    show(p.cx, y(Math.max(p.v, 1)), `${hhmm(p.r.ts)}${bib}${sein}${laps}`)
   }
   const leave = () => {
     hide()
@@ -79,6 +81,11 @@ export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number |
       <div className="chart-sum">
         <b className="num">{total} ml</b>
         <span className="muted">{target != null ? ` / ${target} ml recommandés` : ' aujourd’hui'}</span>
+        {rows.some((r) => r.breastMin > 0) && (
+          <span className="legend">
+            <i className="lg-bib" /> biberon (ml) <i className="lg-sein" /> sein (temps)
+          </span>
+        )}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Biberons du jour : ${rows.length}, total ${total} ml`}>
         {ticksFor(max).map((t) => (
@@ -104,15 +111,32 @@ export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number |
               {prev && p.r.lapsMin != null && gap > 22 && (
                 <text className="axis laps-t" x={(prev.cx + p.cx) / 2} y={base + 50} textAnchor="middle">{fmtLaps(p.r.lapsMin)}</text>
               )}
-              <rect
-                className={`bar${p.open ? ' open' : ''}${hot != null && hot !== i ? ' dim' : ''}`}
-                x={p.cx - bw / 2}
-                y={y(p.v)}
-                width={bw}
-                height={Math.max(1, base - y(p.v))}
-                rx={3}
-              />
-              <text className="lbl" x={p.cx} y={y(p.v) - 5} textAnchor="middle">{p.v}</text>
+              {(() => {
+                // Sein en mauve : hauteur sur sa propre échelle (30 min = 60 % du graphe), à côté du biberon s'il y en a un.
+                const bm = p.r.breastMin || 0
+                const both = bm > 0 && p.v > 0
+                const onlyBreast = bm > 0 && p.v === 0 && !p.open
+                const dim = hot != null && hot !== i ? ' dim' : ''
+                const bx = both ? p.cx - bw / 2 - 1 : p.cx
+                const sy = base - (Math.min(bm, 30) / 30) * 0.6 * (base - top)
+                const sx = both ? p.cx + bw / 2 + 1 : p.cx
+                return (
+                  <>
+                    {!onlyBreast && (
+                      <>
+                        <rect className={`bar${p.open ? ' open' : ''}${dim}`} x={bx - bw / 2} y={y(p.v)} width={bw} height={Math.max(1, base - y(p.v))} rx={3} />
+                        <text className="lbl" x={bx} y={y(p.v) - 5} textAnchor="middle">{p.v}</text>
+                      </>
+                    )}
+                    {bm > 0 && (
+                      <>
+                        <rect className={`bar breast${dim}`} x={sx - bw / 2} y={sy} width={bw} height={Math.max(1, base - sy)} rx={3} />
+                        <text className="lbl breast-t" x={sx} y={sy - 5} textAnchor="middle">{bm}'</text>
+                      </>
+                    )}
+                  </>
+                )
+              })()}
             </g>
           )
         })}

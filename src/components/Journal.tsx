@@ -1,8 +1,8 @@
 import { Fragment } from 'react'
-import { bottlesOf, breastSecs, dayKey, dayStart, Feed, fmtDuration, hhmm, isOpen, Row, rowsForDay, wasteByDay } from '../model'
+import { bottlesOf, breastSecs, dayKey, dayStart, Feed, fmtDur, fmtDuration, hhmm, isOpen, Row, rowsForDay, wasteByDay } from '../model'
 import { State } from '../store'
 
-const min = (secs: number) => `${Math.round(secs / 60)} min`
+const min = (secs: number) => fmtDur(secs)
 
 /**
  * Une session = une carte : en-tête (heure, prochain, auteur), cumul du jour, puis une section encadrée par
@@ -53,13 +53,25 @@ function SessionCard({ r, onEdit }: { r: Row; onEdit: (f: Feed) => void }) {
 
       {sein.L + sein.R > 0 && (
         <div className="s-sec num">
-          <div className="s-row head"><span /><span>Gauche</span><span>Droit</span><span>Total</span></div>
-          <div className="s-row hl">
-            <span className="s-name">Sein</span>
-            <span>{min(sein.L)}</span>
-            <span><b>{min(sein.R)}</b></span>
-            <span>{min(sein.L + sein.R)}</span>
-          </div>
+          {sein.R > 0 ? (
+            <>
+              {/* anciennes sessions saisies côté par côté */}
+              <div className="s-row head"><span /><span>Gauche</span><span>Droit</span><span>Total</span></div>
+              <div className="s-row hl">
+                <span className="s-name">Sein</span>
+                <span>{min(sein.L)}</span>
+                <span>{min(sein.R)}</span>
+                <span><b>{min(sein.L + sein.R)}</b></span>
+              </div>
+            </>
+          ) : (
+            <div className="s-row hl">
+              <span className="s-name">Sein</span>
+              <span />
+              <span />
+              <span><b>{min(sein.L)}</b></span>
+            </div>
+          )}
         </div>
       )}
 

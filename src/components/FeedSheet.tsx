@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bottle, bottlesOf, breastSecs, EXTRA_ML, Feed, fmtDuration, hhmm, withBottles, withBreast } from '../model'
+import { Bottle, bottlesOf, breastSecs, EXTRA_ML, Feed, fmtDuration, hhmm, withBottles, withBreast, fmtDur } from '../model'
 import { dictate } from '../speech'
 import { deleteFeed, saveFeed } from '../store'
 import { BottleSlider } from './BottleSlider'
@@ -110,6 +110,12 @@ export function FeedSheet({ initial, isNew, lapsMin, onClose }: Props) {
           ))}
         </div>
 
+        {secs.R === 0 ? (
+          <div className="card">
+            <h2>Sein (minutes)</h2>
+            <Wheel value={Math.round(secs.L / 60)} max={60} unit="'" onChange={(v) => setF((c) => withBreast(c, v * 60, 0))} />
+          </div>
+        ) : (
         <div className="grid2">
           <div className="card">
             <h2>Sein gauche</h2>
@@ -120,7 +126,8 @@ export function FeedSheet({ initial, isNew, lapsMin, onClose }: Props) {
             <Wheel value={Math.round(secs.R / 60)} max={60} unit="min" onChange={(v) => setF((c) => withBreast(c, breastSecs(c, new Date(c.ts)).L, v * 60))} />
           </div>
         </div>
-        <div className="note">Temps total au sein : <b>{Math.round((secs.L + secs.R) / 60)} min</b> (gauche + droit)</div>
+        )}
+        <div className="note">Temps total au sein : <b>{fmtDur(secs.L + secs.R)}</b></div>
         <label className="field">
           <span>Température (°C), si relevée</span>
           <input className="input num" inputMode="decimal" placeholder="36,8" aria-label="Température en degrés Celsius" value={temp} onChange={(e) => setTemp(e.target.value)} />

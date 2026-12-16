@@ -224,6 +224,12 @@ export const tapBreast = (f: Feed, side: Side, at: Date): Feed => {
 export const fmtClock = (sec: number): string =>
   `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
 
+/** Durée de tétée : 12'30" (minutes ' secondes "). */
+export const fmtDur = (sec: number): string => {
+  const s = Math.max(0, Math.round(sec))
+  return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`
+}
+
 /** Recalcule les totaux de la session à partir de ses biberons. */
 export const withBottles = (f: Feed, bottles: Bottle[]): Feed => ({
   ...f,

@@ -1,5 +1,5 @@
 import { AlarmWarning } from './AlarmCheck'
-import { bottlesOf, breastSecs, dayKey, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay } from '../model'
+import { bottlesOf, breastSecs, dayKey, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
 import { setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
@@ -26,7 +26,7 @@ export function FeedList({ rows, onEdit }: { rows: Row[]; onEdit: (f: Feed) => v
         const sein = breastSecs(r, new Date(r.ts))
         const extra = [
           nb > 1 ? `${nb - 1} complément${nb > 2 ? 's' : ''}` : null,
-          r.breastMin ? `sein G ${Math.round(sein.L / 60)} · D ${Math.round(sein.R / 60)} · total ${r.breastMin} min` : null,
+          r.breastMin ? `sein ${fmtDur(sein.L + sein.R)}` : null,
           r.tempC != null ? `${String(r.tempC).replace('.', ',')} °C` : null,
           r.notes ? 'note' : null,
         ].filter(Boolean)

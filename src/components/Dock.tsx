@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
-import { Bottle, bottlesOf, breastSecs, EXTRA_ML, Feed, fmtClock, hhmm, isActive, predictNext, Side, stopBreast, tapBreast, withBottles } from '../model'
+import { Bottle, bottlesOf, breastSecs, EXTRA_ML, Feed, fmtDur, hhmm, isActive, predictNext, Side, stopBreast, tapBreast, withBottles } from '../model'
 import { dictate } from '../speech'
 import { blankFeed, saveFeed, State } from '../store'
 import { BottleSlider } from './BottleSlider'
@@ -128,9 +128,9 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
 
 const newBottle = (preparedMl: number): Bottle => ({ preparedMl, drunkMl: null, ts: new Date().toISOString() })
 
-/** Deux chronos, sein gauche et sein droit : un appui démarre un côté (et arrête l'autre), un second l'arrête. */
+/** Un seul chrono « Sein » : un appui démarre, un second arrête ; un nouvel appui reprend (les temps s'additionnent). */
 function BreastButtons({ feed, onTap }: { feed: Feed | null; onTap: (side: Side) => void }) {
-  const running = feed?.breastStart ? feed.breastSide : null
+  const running = !!feed?.breastStart
   const [tick, setTick] = useState(() => Date.now())
   useEffect(() => {
     if (!running) return
@@ -139,19 +139,14 @@ function BreastButtons({ feed, onTap }: { feed: Feed | null; onTap: (side: Side)
     return () => clearInterval(t)
   }, [running])
   const secs = feed ? breastSecs(feed, new Date(Math.max(tick, Date.now()))) : { L: 0, R: 0 }
+  const total = secs.L + secs.R
   return (
     <div className="breasts">
-      {(['L', 'R'] as Side[]).map((side) => (
-        <button key={side} className={`btn breast grow${running === side ? ' run' : ''}`} aria-pressed={running === side} aria-label={`Sein ${side === 'L' ? 'gauche' : 'droit'}`} onClick={() => onTap(side)}>
-          <span>Sein {side === 'L' ? 'G' : 'D'}</span>
-          <b className="num">{fmtClock(secs[side])}</b>
-          <small>{running === side ? 'fin' : secs[side] ? 'reprendre' : 'début'}</small>
-        </button>
-      ))}
-      <div className="breast-total" aria-label="Temps total au sein">
-        <span>Total</span>
-        <b className="num">{fmtClock(secs.L + secs.R)}</b>
-      </div>
+      <button className={`btn breast grow${running ? ' run' : ''}`} aria-pressed={running} aria-label="Sein" onClick={() => onTap(running && feed?.breastSide ? feed.breastSide : 'L')}>
+        <span>Sein</span>
+        <b className="num">{fmtDur(total)}</b>
+        <small>{running ? 'fin' : total ? 'reprendre' : 'début'}</small>
+      </button>
     </div>
   )
 }
