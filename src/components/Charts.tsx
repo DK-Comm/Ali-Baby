@@ -47,7 +47,9 @@ export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number |
   const [hot, setHot] = useState<number | null>(null)
   const total = rows.length ? rows[rows.length - 1].cumulMl : 0
   const vals = rows.map((r) => (isOpen(r) ? r.preparedMl ?? r.bottleMl : r.bottleMl))
-  const max = niceMax(Math.max(60, ...vals) * 1.12)
+  // Lait non bu (préparé − bu) en rouge en haut du bâton, pour les sessions terminées.
+  const waste = rows.map((r) => (isOpen(r) ? 0 : Math.max(0, (r.preparedMl ?? r.bottleMl) - r.bottleMl)))
+  const max = niceMax(Math.max(60, ...vals.map((v, i) => v + waste[i])) * 1.12)
   const x = (h: number) => PL + (h / 24) * (W - PL - PR)
   const y = (v: number) => base - (v / max) * (base - top)
   const hourOf = (r: Row) => {
@@ -55,7 +57,7 @@ export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number |
     return d.getHours() + d.getMinutes() / 60
   }
   const bw = 12
-  const bars = rows.map((r, i) => ({ r, i, cx: x(hourOf(r)), v: vals[i], open: isOpen(r) }))
+  const bars = rows.map((r, i) => ({ r, i, cx: x(hourOf(r)), v: vals[i], w: waste[i], open: isOpen(r) }))
   const fmtLaps = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`
 
   const onMove = (e: React.PointerEvent) => {
@@ -70,7 +72,8 @@ export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number |
     const laps = p.r.lapsMin != null ? ` · laps ${fmtLaps(p.r.lapsMin)}` : ''
     const sein = p.r.breastMin ? ` · sein ${fmtDur((p.r.breastL ?? p.r.breastMin * 60) + (p.r.breastR ?? 0))}` : ''
     const bib = p.v === 0 && p.r.breastMin && !p.open ? '' : ` · ${p.open ? `${p.v} ml prép.` : `${p.v} ml bu`}`
-    show(p.cx, y(Math.max(p.v, 1)), `${hhmm(p.r.ts)}${bib}${sein}${laps}`)
+    const nb = p.w > 0 ? ` · ${p.w} ml non bu` : ''
+    show(p.cx, y(Math.max(p.v + p.w, 1)), `${hhmm(p.r.ts)}${bib}${nb}${sein}${laps}`)
   }
   const leave = () => {
     hide()
@@ -81,9 +84,19 @@ export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number |
       <div className="chart-sum">
         <b className="num">{total} ml</b>
         <span className="muted">{target != null ? ` / ${target} ml recommandés` : ' aujourd’hui'}</span>
-        {rows.some((r) => r.breastMin > 0) && (
+        {(rows.some((r) => r.breastMin > 0) || waste.some((w) => w > 0)) && (
           <span className="legend">
-            <i className="lg-bib" /> biberon (ml) <i className="lg-sein" /> sein (temps)
+            <i className="lg-bib" /> biberon
+            {rows.some((r) => r.breastMin > 0) && (
+              <>
+                <i className="lg-sein" /> sein
+              </>
+            )}
+            {waste.some((w) => w > 0) && (
+              <>
+                <i className="lg-waste" /> non bu
+              </>
+            )}
           </span>
         )}
       </div>
@@ -124,8 +137,13 @@ export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number |
                   <>
                     {!onlyBreast && (
                       <>
-                        <rect className={`bar${p.open ? ' open' : ''}${dim}`} x={bx - bw / 2} y={y(p.v)} width={bw} height={Math.max(1, base - y(p.v))} rx={3} />
-                        <text className="lbl" x={bx} y={y(p.v) - 5} textAnchor="middle">{p.v}</text>
+                        {p.w > 0 && (
+                          <rect className={`bar waste${dim}`} x={bx - bw / 2} y={y(p.v + p.w)} width={bw} height={y(p.v) - y(p.v + p.w) + (p.v > 0 ? 3 : 0)} rx={3} />
+                        )}
+                        {p.v > 0 || p.open ? (
+                          <rect className={`bar${p.open ? ' open' : ''}${dim}`} x={bx - bw / 2} y={y(p.v)} width={bw} height={Math.max(1, base - y(p.v))} rx={3} />
+                        ) : null}
+                        <text className="lbl" x={bx} y={y(p.v + p.w) - 5} textAnchor="middle">{p.v}</text>
                       </>
                     )}
                     {bm > 0 && (

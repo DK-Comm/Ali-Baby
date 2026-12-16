@@ -461,3 +461,11 @@ button.lead { width: 100%; text-align: left; }
 .warm-ml { width: 58px; text-align: center; font-size: 15px; }
 .warm-t { width: 50px; text-align: center; font-size: 15px; }
 .btn.sm { padding: 6px 10px; }
+
+/* Lait non bu en haut du bâton */
+.chart .bar.waste { fill: #e0483e; }
+.chart-sum .legend .lg-waste { background: #e0483e; }
+.chart-sum .legend .lg-bib { border-top-color: var(--accent); }
+.chart-sum .legend .lg-sein { border-top-color: #9b6bd6; }
+.chart-sum .legend .lg-waste { border-top-color: #e0483e; }
+.chart-sum .legend .lg-waste { margin-left: 8px; }
