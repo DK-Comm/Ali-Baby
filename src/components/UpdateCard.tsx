@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { APP_VERSION, checkUpdate, onUpdateState, updateState, UpdateState } from '../liveUpdate'
+import { APP_VERSION, applyNow, checkUpdate, onUpdateState, updateState, UpdateState } from '../liveUpdate'
 
 export function useUpdateState() {
   const [s, setS] = useState<UpdateState>(updateState())
@@ -17,7 +17,7 @@ const label = (s: UpdateState): string => {
     case 'downloading':
       return `Téléchargement de la version ${s.version}…`
     case 'ready':
-      return `Version ${s.version} prête : elle s’appliquera dès que tu quitteras l’appli.`
+      return `Version ${s.version} prête : elle s’appliquera dès que tu quitteras l’appli, ou tout de suite avec le bouton.`
     case 'native':
       return `La version ${s.version} touche à l’alarme ou aux notifications : elle demande d’installer le nouvel APK (par-dessus, sans perte de données).`
     case 'error':
@@ -41,7 +41,11 @@ export function UpdateCard() {
         <>
           {label(s) && <div className="muted" style={{ fontSize: 13.5 }}>{label(s)}</div>}
           <div className="row" style={{ gap: 8 }}>
-            {s.kind === 'native' ? (
+            {s.kind === 'ready' ? (
+              <button className="btn grow" onClick={applyNow}>
+                Appliquer maintenant
+              </button>
+            ) : s.kind === 'native' ? (
               <a className="btn grow" href={s.apk} target="_blank" rel="noreferrer">
                 Télécharger l’APK {s.version}
               </a>
@@ -49,6 +53,11 @@ export function UpdateCard() {
               <button className="btn grow" disabled={s.kind === 'checking' || s.kind === 'downloading'} onClick={() => void checkUpdate(true)}>
                 Vérifier maintenant
               </button>
+            )}
+            {s.kind === 'error' && s.apk && (
+              <a className="btn grow" href={s.apk} target="_blank" rel="noreferrer">
+                Installer l’APK
+              </a>
             )}
           </div>
         </>

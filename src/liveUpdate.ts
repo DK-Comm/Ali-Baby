@@ -26,7 +26,7 @@ export type UpdateState =
   | { kind: 'downloading'; version: string }
   | { kind: 'ready'; version: string }
   | { kind: 'native'; version: string; apk: string }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; apk?: string }
 
 let state: UpdateState = { kind: 'idle' }
 let lastCheck = 0
@@ -51,26 +51,32 @@ export const checkUpdate = async (force = false): Promise<void> => {
   busy = true
   lastCheck = Date.now()
   emit({ kind: 'checking' })
+  let m: Manifest | null = null
   try {
     const r = await fetch(MANIFEST, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
     if (!r.ok) throw new Error(`GitHub ${r.status}`)
-    const m = JSON.parse(((await r.json()) as { body?: string }).body ?? '') as Manifest
+    m = JSON.parse(((await r.json()) as { body?: string }).body ?? '') as Manifest
+    if (!m) throw new Error('fiche de version illisible')
     if (!m.version || build(m.version) <= build(APP_VERSION)) return emit({ kind: 'uptodate' })
     if (m.native !== NATIVE) return emit({ kind: 'native', version: m.version, apk: m.apk })
-    const have = (await CapacitorUpdater.list()).bundles.find((b) => b.version === m.version && b.status !== 'error')
+    const ver = m.version
+    const have = (await CapacitorUpdater.list()).bundles.find((b) => b.version === ver && b.status !== 'error')
     let id = have?.id
     if (!id) {
       emit({ kind: 'downloading', version: m.version })
-      id = (await CapacitorUpdater.download({ url: m.zip, version: m.version })).id
+      id = (await CapacitorUpdater.download({ url: m.zip, version: m.version, checksum: m.sha256 })).id
     }
     await CapacitorUpdater.next({ id })
     emit({ kind: 'ready', version: m.version })
   } catch (e) {
-    emit({ kind: 'error', message: e instanceof Error ? e.message : String(e) })
+    emit({ kind: 'error', message: e instanceof Error ? e.message : String(e), apk: m?.apk })
   } finally {
     busy = false
   }
 }
+
+/** Applique tout de suite la version téléchargée (recharge l'appli). */
+export const applyNow = () => void CapacitorUpdater.reload().catch(() => {})
 
 /** À appeler une fois au démarrage : confirme que cette version tourne (sinon retour automatique à la précédente). */
 export const startLiveUpdate = () => {
