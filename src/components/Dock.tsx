@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
-import { Bottle, bottlesOf, breastSecs, EXTRA_ML, Feed, fmtDur, hhmm, isActive, nextFeedAt, predictNext, stopBreast, tapBreast, withBottles, withBreast } from '../model'
+import { Bottle, bottlesOf, breastSecs, EXTRA_ML, Feed, fmtDur, hhmm, isActive, nextFeedAt, predictNext, stopBreast, tapBreast, warmSec, withBottles, withBreast } from '../model'
 import { dictate } from '../speech'
 import { blankFeed, deleteFeed, getState, saveFeed, State } from '../store'
 import { BottleSlider } from './BottleSlider'
@@ -127,6 +127,23 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
   )
 }
 
+/** Temps de chauffe estimé pour la quantité réglée sur le biberon (Réglages → Chauffe-biberon). */
+const Warm = ({ ml }: { ml: number }) => {
+  const sec = warmSec(ml, getState().settings.warmTable ?? [])
+  if (sec == null) return null
+  return (
+    <div className="sp-kv warm" aria-live="polite">
+      <span>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+        </svg>
+        Chauffe-biberon
+      </span>
+      <b className="num">{fmtDur(sec)}</b>
+    </div>
+  )
+}
+
 const newBottle = (preparedMl: number): Bottle => ({ preparedMl, drunkMl: null, ts: new Date().toISOString() })
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -210,6 +227,7 @@ function Bottles({
           <BottleSlider size="dock" prepared={cur.preparedMl} rest={rest} onPrepared={setPrepared} onRest={setRest} />
           <div className="side">
             <div className="sp-kv"><span>Préparé</span><b className="num">{cur.preparedMl} ml</b></div>
+            <Warm ml={cur.preparedMl} />
             <div className="sp-kv"><span>Reste non bu</span><b className="num">{rest} ml</b></div>
             <div className="sp-kv hl"><span>Bu</span><b className="num">{cur.preparedMl - rest} ml</b></div>
             <div className="muted" style={{ fontSize: 12.5 }}>Moitié gauche du biberon : préparé · droite : reste</div>
@@ -313,6 +331,7 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
           <BottleSlider size="dock" prepared={prepared} onPrepared={setChosen} />
           <div className="side">
             <div className="big num">{prepared} <small>ml préparés</small></div>
+            <Warm ml={prepared} />
             <div className="muted">{pred.prepareMl > 0 ? `Suggestion : ${pred.prepareMl} ml · glisse sur le biberon` : 'Glisse sur le biberon pour régler'}</div>
             {recent && (
               <button className="btn" onClick={() => { saveFeed({ ...withBottles(recent, [...bottlesOf(recent), newBottle(EXTRA_ML)]), ...picked() }); setDraft(NO_EXTRA) }}>

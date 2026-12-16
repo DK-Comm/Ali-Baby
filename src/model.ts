@@ -36,6 +36,12 @@ export interface DoseStep {
   ml: number
 }
 
+/** Temps de chauffe de votre chauffe-biberon pour une quantité donnée. */
+export interface WarmStep {
+  ml: number
+  sec: number
+}
+
 export interface Settings {
   babyName: string
   birthDate: string // YYYY-MM-DD, '' si non renseignée
@@ -47,8 +53,50 @@ export interface Settings {
   doseTable: DoseStep[]
   sheetUrl: string // URL du script Apps Script du tableur Google ('' = désactivé)
   sheetKey: string // clé partagée avec le script
+  warmTable: WarmStep[] // temps du chauffe-biberon par quantité (données constructeur, modifiables)
   resetAt: string // date de la dernière réinitialisation ('' si aucune) : le tableur fige ce qui précède
   updatedAt: string
+}
+
+// Chauffe-biberon : données constructeur fournies (60 ml 2'50", 120 ml 4'00", 180 ml 4'50", 240 ml 5'30").
+export const DEFAULT_WARM_TABLE: WarmStep[] = [
+  { ml: 60, sec: 170 },
+  { ml: 120, sec: 240 },
+  { ml: 180, sec: 290 },
+  { ml: 240, sec: 330 },
+]
+
+/**
+ * Temps de chauffe estimé (secondes, arrondi à 5 s) pour `ml` millilitres.
+ * Courbe en racine carrée ajustée sur le tableau (t = a + b·√V, moindres carrés), puis corrigée pour passer
+ * exactement par chaque valeur du tableau : une valeur réglée à la main prévaut toujours.
+ */
+export const warmSec = (ml: number, table: WarmStep[]): number | null => {
+  const pts = table.filter((p) => p.ml > 0 && p.sec > 0).sort((x, y) => x.ml - y.ml)
+  if (ml <= 0 || !pts.length) return null
+  let a = 0
+  let b = pts[0].sec / Math.sqrt(pts[0].ml)
+  if (pts.length >= 2) {
+    const xs = pts.map((p) => Math.sqrt(p.ml))
+    const mx = xs.reduce((s, x) => s + x, 0) / xs.length
+    const my = pts.reduce((s, p) => s + p.sec, 0) / pts.length
+    const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0)
+    if (sxx > 0) {
+      b = xs.reduce((s, x, i) => s + (x - mx) * (pts[i].sec - my), 0) / sxx
+      a = my - b * mx
+    }
+  }
+  const curve = (v: number) => a + b * Math.sqrt(v)
+  const res = pts.map((p) => p.sec - curve(p.ml))
+  let r: number
+  if (ml <= pts[0].ml) r = res[0]
+  else if (ml >= pts[pts.length - 1].ml) r = res[res.length - 1]
+  else {
+    const i = pts.findIndex((p) => p.ml >= ml)
+    const t = (ml - pts[i - 1].ml) / (pts[i].ml - pts[i - 1].ml)
+    r = res[i - 1] + t * (res[i] - res[i - 1])
+  }
+  return Math.max(5, Math.round((curve(ml) + r) / 5) * 5)
 }
 
 // Repères indicatifs (lait infantile, par 24 h) — à valider avec le pédiatre, modifiables dans Réglages.
@@ -77,6 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
   doseMode: 'age',
   weightG: null,
   doseTable: DEFAULT_DOSE_TABLE,
+  warmTable: DEFAULT_WARM_TABLE,
   sheetUrl: '',
   sheetKey: '',
   resetAt: '',

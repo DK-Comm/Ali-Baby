@@ -147,3 +147,22 @@ describe('alarme sonore', () => {
     expect(planAlarm(null, 10, new Date())).toBeNull()
   })
 })
+
+import { DEFAULT_WARM_TABLE, warmSec } from './model'
+describe('warmSec', () => {
+  it('rend exactement les valeurs du tableau', () => {
+    for (const p of DEFAULT_WARM_TABLE) expect(warmSec(p.ml, DEFAULT_WARM_TABLE)).toBe(p.sec)
+  })
+  it('calcule les quantités intermédiaires', () => {
+    const t = warmSec(70, DEFAULT_WARM_TABLE)!
+    expect(t).toBeGreaterThan(170)
+    expect(t).toBeLessThan(200)
+    expect(warmSec(300, DEFAULT_WARM_TABLE)!).toBeGreaterThan(330)
+    expect(warmSec(30, DEFAULT_WARM_TABLE)!).toBeLessThan(170)
+  })
+  it('une valeur réglée à la main prévaut', () => {
+    const t = [...DEFAULT_WARM_TABLE, { ml: 70, sec: 200 }]
+    expect(warmSec(70, t)).toBe(200)
+  })
+  it('rien sans quantité', () => expect(warmSec(0, DEFAULT_WARM_TABLE)).toBeNull())
+})

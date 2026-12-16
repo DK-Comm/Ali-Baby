@@ -450,3 +450,14 @@ button.lead { width: 100%; text-align: left; }
 .wedge input:disabled::-webkit-slider-thumb { border-color: #b9b5ac; }
 .wedge input:focus, .switch:focus { outline: none; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 14px; }
+
+/* Chauffe-biberon */
+.sp-kv.warm { background: #fdeee0; color: #a24b12; border-radius: 9px; padding: 5px 8px; margin-top: 6px; }
+.sp-kv.warm b { color: #a24b12; }
+.sp-kv.warm svg { vertical-align: -2px; margin-right: 4px; }
+:root[data-theme='dark'] .sp-kv.warm, :root[data-theme='dark'] .sp-kv.warm b { background: #3a2414; color: #f2a66a; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme='light'])) .sp-kv.warm, :root:where(:not([data-theme='light'])) .sp-kv.warm b { background: #3a2414; color: #f2a66a; } }
+.warm-row { gap: 4px; align-items: center; }
+.warm-ml { width: 58px; text-align: center; font-size: 15px; }
+.warm-t { width: 50px; text-align: center; font-size: 15px; }
+.btn.sm { padding: 6px 10px; }

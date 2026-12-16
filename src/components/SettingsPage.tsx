@@ -1,4 +1,4 @@
-import { DEFAULT_DOSE_TABLE, DoseStep, fmtAgeExact, recommendedMl } from '../model'
+import { DEFAULT_DOSE_TABLE, DEFAULT_WARM_TABLE, DoseStep, fmtAgeExact, fmtDur, recommendedMl, warmSec, WarmStep } from '../model'
 import { useEffect, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
 import { AlarmCheck } from './AlarmCheck'
@@ -112,6 +112,7 @@ export function SettingsPage({ s }: { s: State }) {
 
       <AlarmCheck />
 
+      <WarmCard table={st.warmTable ?? DEFAULT_WARM_TABLE} />
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h2>Dose quotidienne recommandée</h2>
         <div className="seg">
@@ -247,6 +248,48 @@ export function SettingsPage({ s }: { s: State }) {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/** Chauffe-biberon : temps par quantité. Valeurs réglées à la main = prioritaires ; le reste est calculé. */
+function WarmCard({ table }: { table: WarmStep[] }) {
+  const rows = [...table].sort((a, b) => a.ml - b.ml)
+  const put = (next: WarmStep[]) => saveSettings({ warmTable: next.sort((a, b) => a.ml - b.ml) })
+  const edit = (i: number, patch: Partial<WarmStep>) =>
+    put(rows.map((r, j) => (j === i ? { ml: Math.max(10, Math.min(300, patch.ml ?? r.ml)), sec: Math.max(10, Math.min(1200, patch.sec ?? r.sec)) } : r)))
+  const free = (start: number) => {
+    let m = start
+    while (rows.some((r) => r.ml === m) && m <= 300) m += 10
+    return m
+  }
+  const add = () => {
+    const ml = free(rows.length ? Math.min(300, rows[rows.length - 1].ml + 30) : 90)
+    put([...rows, { ml, sec: warmSec(ml, rows) ?? 180 }])
+  }
+  return (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h2>Chauffe-biberon</h2>
+      <div className="muted" style={{ fontSize: 13.5 }}>
+        Temps de chauffe de votre appareil. Les valeurs du tableau sont appliquées telles quelles ; pour les autres quantités, l’appli calcule le temps à partir d’elles.
+      </div>
+      {rows.map((r, i) => (
+        <div key={i} className="row warm-row">
+          <button className="step sm" aria-label={`${r.ml} ml : 10 ml de moins`} onClick={() => edit(i, { ml: r.ml - 10 })}>−</button>
+          <b className="num warm-ml">{r.ml} ml</b>
+          <button className="step sm" aria-label={`${r.ml} ml : 10 ml de plus`} onClick={() => edit(i, { ml: r.ml + 10 })}>+</button>
+          <span className="grow" />
+          <button className="step sm" aria-label={`${r.ml} ml : 10 secondes de moins`} onClick={() => edit(i, { sec: r.sec - 10 })}>−</button>
+          <b className="num warm-t">{fmtDur(r.sec)}</b>
+          <button className="step sm" aria-label={`${r.ml} ml : 10 secondes de plus`} onClick={() => edit(i, { sec: r.sec + 10 })}>+</button>
+          <button className="btn danger sm" aria-label={`Supprimer ${r.ml} ml`} onClick={() => put(rows.filter((_, j) => j !== i))}>×</button>
+        </div>
+      ))}
+      <div className="row">
+        <button className="btn grow" onClick={add}>+ Quantité</button>
+        <button className="btn" onClick={() => put(DEFAULT_WARM_TABLE.map((r) => ({ ...r })))}>Valeurs constructeur</button>
+      </div>
+      <div className="note">Exemples calculés : {[30, 70, 90, 150, 210].map((ml) => `${ml} ml ${fmtDur(warmSec(ml, rows) ?? 0)}`).join(' · ')}</div>
     </div>
   )
 }
