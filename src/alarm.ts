@@ -39,6 +39,7 @@ let webRinging = false
 const ringListeners = new Set<() => void>()
 let ready: Promise<boolean> | null = null
 let lastKey = ''
+let lastFeedAt: number | null | undefined // heure du prochain biberon au dernier calcul (undefined = pas encore calculé)
 
 const init = (): Promise<boolean> => {
   ready ??= (async () => {
@@ -115,6 +116,11 @@ export const scheduleAlarm = async (feedAt: Date | null, reminders: number[], pr
   const key = `${feedAt?.getTime() ?? ''}|${reminders.join(',')}|${prepMin}|${babyName}|${sound}|${volume}`
   if (key === lastKey) return
   lastKey = key
+  // Un nouveau biberon a été enregistré (ici ou sur l'autre téléphone) : l'alarme qui sonne n'a plus lieu d'être.
+  const feedMs = feedAt?.getTime() ?? null
+  const newFeed = lastFeedAt !== undefined && feedMs !== lastFeedAt && feedMs != null && (lastFeedAt == null || feedMs > lastFeedAt)
+  lastFeedAt = feedMs
+  if (newFeed) await stopAlarm()
   const ok = await init().catch(() => false)
   const now = new Date()
   const plan = planReminders(feedAt, reminders, babyName, now)

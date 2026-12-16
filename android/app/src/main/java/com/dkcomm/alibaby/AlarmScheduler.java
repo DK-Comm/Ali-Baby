@@ -24,7 +24,8 @@ final class AlarmScheduler {
     static void schedule(Context c, long at, String title, String body) {
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         p.edit().putLong("at", at).putString("title", title).putString("body", body).apply();
-        AlarmService.stop(c);
+        // Ne pas couper une alarme en train de sonner : l'appli reprogramme à chaque ouverture,
+        // y compris quand c'est l'alarme elle-même qui l'ouvre en plein écran.
         set(c, at, firePi(c, RC_FIRE, title, body));
     }
 
@@ -54,7 +55,7 @@ final class AlarmScheduler {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am != null) am.cancel(firePi(c, RC_FIRE, null, null));
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
-        AlarmService.stop(c);
+        // La sonnerie en cours n'est arrêtée que par l'utilisateur ou par un nouveau biberon (côté appli).
     }
 
     /** Après un redémarrage ou une mise à jour : les alarmes système sont perdues, on reprogramme. */

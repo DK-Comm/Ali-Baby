@@ -62,6 +62,13 @@ export function AlarmCheck() {
             </div>
           )
         })}
+      {d && (
+        <div className="muted" style={{ fontSize: 13.5 }}>
+          {d.nextAlarm > 0
+            ? `Alarme programmée dans le téléphone : ${new Date(d.nextAlarm).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}`
+            : 'Aucune alarme programmée dans le téléphone pour le moment.'}
+        </div>
+      )}
       {d && d.maker.toLowerCase() === 'samsung' && (
         <div className="muted" style={{ fontSize: 13 }}>
           Samsung : vérifie aussi Paramètres → Batterie → Limites d’utilisation en arrière-plan, et que Ali-Baby n’est pas dans « Applications en veille » ou « en veille prolongée ».
