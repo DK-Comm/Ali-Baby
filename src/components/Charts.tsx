@@ -40,7 +40,7 @@ const useTip = () => {
  * L'écart entre deux bâtons montre le temps réel entre les biberons (laps affiché entre eux).
  */
 export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number | null; nowH: number | null }) {
-  const H = 186
+  const H = 200
   const top = 22
   const base = 138
   const { ref, tip, show, hide, toVb } = useTip()
@@ -98,9 +98,11 @@ export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number |
           return (
             <g key={p.r.id}>
               {/* heure du biberon sous le bâton, laps sur la ligne d'en dessous, entre deux bâtons */}
-              <text className="axis hr-t" x={p.cx} y={base + 15} textAnchor="middle">{hhmm(p.r.ts)}</text>
+              {/* heures en quinconce : une sur deux sur une 2e ligne, reliée au bâton par un trait */}
+              {i % 2 === 1 && <line className="hr-l" x1={p.cx} x2={p.cx} y1={base + 2} y2={base + 19} />}
+              <text className="axis hr-t" x={p.cx} y={base + (i % 2 ? 30 : 14)} textAnchor="middle">{hhmm(p.r.ts)}</text>
               {prev && p.r.lapsMin != null && gap > 22 && (
-                <text className="axis laps-t" x={(prev.cx + p.cx) / 2} y={base + 32} textAnchor="middle">{fmtLaps(p.r.lapsMin)}</text>
+                <text className="axis laps-t" x={(prev.cx + p.cx) / 2} y={base + 50} textAnchor="middle">{fmtLaps(p.r.lapsMin)}</text>
               )}
               <rect
                 className={`bar${p.open ? ' open' : ''}${hot != null && hot !== i ? ' dim' : ''}`}
