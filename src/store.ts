@@ -69,14 +69,14 @@ const latestWeight = (measures: Record<string, Measure>): number | null => {
 }
 
 /** La dose « selon le poids » suit toujours la dernière pesée, d'où qu'elle vienne (saisie, suppression, synchro). */
+// Le poids des réglages est DÉRIVÉ de la dernière pesée, recalculé sur chaque téléphone :
+// il ne doit ni dater les réglages ni les marquer à envoyer. Sinon un téléphone fraîchement installé
+// (réglages par défaut) recevait d'abord les pesées, datait ses réglages vides de « maintenant »
+// et écrasait les vrais réglages partagés (clé du tableur, date de réinitialisation, intervalle…).
 const withWeight = (st: State): State => {
   const w = latestWeight(st.measures)
   if (w == null || w === st.settings.weightG) return st
-  return {
-    ...st,
-    settings: { ...st.settings, weightG: w, updatedAt: new Date().toISOString() },
-    dirty: st.dirty.includes('settings.json') ? st.dirty : [...st.dirty, 'settings.json'],
-  }
+  return { ...st, settings: { ...st.settings, weightG: w } }
 }
 
 let state = withWeight(load())
@@ -91,7 +91,7 @@ const listeners = new Set<() => void>()
 
 const set = (patch: Partial<State>) => {
   state = { ...state, ...patch }
-  if (patch.measures) state = withWeight(state)
+  if (patch.measures || patch.settings) state = withWeight(state)
   try {
     localStorage.setItem(KEY, JSON.stringify(state))
   } catch {
