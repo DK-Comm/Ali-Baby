@@ -469,3 +469,6 @@ button.lead { width: 100%; text-align: left; }
 .chart-sum .legend .lg-sein { border-top-color: #9b6bd6; }
 .chart-sum .legend .lg-waste { border-top-color: #e0483e; }
 .chart-sum .legend .lg-waste { margin-left: 8px; }
+
+.update-banner { display: block; width: 100%; border: 0; background: var(--accent-soft, rgba(37,125,224,.12)); color: var(--text); padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; font-size: 14px; text-align: center; }
+a.btn { text-align: center; text-decoration: none; display: inline-block; }

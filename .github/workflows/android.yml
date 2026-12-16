@@ -33,7 +33,13 @@ jobs:
 
       - run: npm ci
       - run: npm test
+      - name: Version et empreinte native
+        run: |
+          echo "VITE_APP_VERSION=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "VITE_NATIVE_HASH=$(./scripts/native-hash.sh)" >> "$GITHUB_ENV"
       - run: npm run build
+      - name: Paquet web (mise à jour à chaud)
+        run: (cd dist && zip -qr "../web-$VITE_APP_VERSION.zip" .) && ls -l web-*.zip
       - run: npx cap sync android
 
       - name: Clé de signature
@@ -80,3 +86,16 @@ jobs:
           body: |
             Installation : ouvrir ce lien sur le téléphone Android, télécharger `ali-baby.apk`, puis autoriser l'installation.
             Une nouvelle version s'installe par-dessus l'ancienne, sans perte de données.
+
+      # Les applis déjà installées récupèrent ce paquet web d'elles-mêmes (src/liveUpdate.ts).
+      - name: Publication de la mise à jour à chaud
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$VITE_APP_VERSION"; Z="web-$V.zip"; SUM=$(sha256sum "$Z" | cut -d' ' -f1)
+          R="https://github.com/${{ github.repository }}/releases/download"
+          printf '{"version":"%s","native":"%s","zip":"%s/web-latest/%s","sha256":"%s","apk":"%s/v%s/ali-baby.apk"}' \
+            "$V" "$VITE_NATIVE_HASH" "$R" "$Z" "$SUM" "$R" "$V" > manifest.json
+          cat manifest.json
+          gh release delete web-latest --yes --cleanup-tag || true
+          gh release create web-latest "$Z" --title "Mise à jour à chaud $V" --notes-file manifest.json --target "${{ github.sha }}" --latest=false

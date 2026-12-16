@@ -9,6 +9,7 @@ import { SettingsPage } from './components/SettingsPage'
 import { Stats } from './components/Stats'
 import { Feed, isActive, liveFeeds, nextFeedAt, withBottles } from './model'
 import { Dock } from './components/Dock'
+import { UpdateBanner } from './components/UpdateCard'
 import { Growth } from './growth/Growth'
 import { liveMeasures } from './growth/model'
 import { schedulePushSheet } from './sheets'
@@ -124,6 +125,7 @@ export default function App() {
           🔔 Alarme du biberon — <b>Arrêter</b>
         </button>
       )}
+      {tab === 'home' && <UpdateBanner onOpen={() => setTab('settings')} />}
       {tab === 'home' && <Home s={s} sorted={sorted} now={now} onEdit={openEdit} goSettings={() => setTab('settings')} />}
       {tab === 'journal' && <Journal s={s} sorted={sorted} onEdit={openEdit} />}
       {tab === 'stats' && <Stats s={s} sorted={sorted} now={now} />}

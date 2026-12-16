@@ -2,6 +2,7 @@ import { DEFAULT_DOSE_TABLE, DEFAULT_WARM_TABLE, DoseStep, fmtAgeExact, fmtDur, 
 import { useEffect, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
 import { AlarmCheck } from './AlarmCheck'
+import { UpdateCard } from './UpdateCard'
 import { liveMeasures } from '../growth/model'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
@@ -111,6 +112,7 @@ export function SettingsPage({ s }: { s: State }) {
       </div>
 
       <AlarmCheck />
+      <UpdateCard />
 
       <WarmCard table={st.warmTable ?? DEFAULT_WARM_TABLE} />
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
