@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { bottlesOf, breastSecs, dayKey, dayStart, Feed, fmtDur, fmtDuration, hhmm, isOpen, Row, rowsForDay, wasteByDay } from '../model'
 import { State } from '../store'
 
@@ -102,8 +102,19 @@ function LapsCard({ min: m, overnight }: { min: number; overnight: boolean }) {
 }
 
 export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdit: (f: Feed) => void }) {
-  const days = [...new Set(sorted.map((f) => dayKey(f.ts)))].reverse()
+  const days = [...new Set(sorted.map((f) => dayKey(f.ts)))].reverse() // du plus récent au plus ancien
   const waste = wasteByDay(sorted)
+  const [day, setDay] = useState<string | null>(null)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  const sel = day && days.includes(day) ? day : days[0]
+  const idx = days.indexOf(sel)
+  const older = idx >= 0 ? days[idx + 1] : undefined
+  const newer = idx > 0 ? days[idx - 1] : undefined
+  const rows = sel ? rowsForDay(sorted, sel, s.settings.intervalMin) : []
+  const nbBottles = rows.reduce((a, r) => a + bottlesOf(r).length, 0)
+  const today = dayKey(new Date())
+  const label = (d: string) =>
+    d === today ? 'Aujourd’hui' : d === dayKey(new Date(Date.now() - 86400000)) ? 'Hier' : dayStart(d).toLocaleDateString('fr-FR', { weekday: 'long' })
   return (
     <div className="page">
       <div className="topbar">
@@ -111,17 +122,33 @@ export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdi
         <span className="chip">{s.settings.sheetUrl ? 'Tableur Google : envoi auto' : 'Tableur Google : à relier dans Réglages'}</span>
       </div>
       {days.length === 0 && <div className="card muted">Aucune donnée pour l’instant.</div>}
-      {days.map((d) => {
-        const rows = rowsForDay(sorted, d, s.settings.intervalMin)
-        const nbBottles = rows.reduce((a, r) => a + bottlesOf(r).length, 0)
-        return (
-          <section key={d} className="day">
-            <div className="day-head">
-              <b>{dayStart(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>
-              <span className="muted num">
-                {rows[rows.length - 1].cumulMl} ml · {rows.length} session{rows.length > 1 ? 's' : ''} · {nbBottles} biberon{nbBottles > 1 ? 's' : ''} · non bu {waste.get(d) ?? 0} ml
-              </span>
-            </div>
+      {sel && (
+        <>
+          <div className="daynav">
+            <button className="step" aria-label="Jour précédent" disabled={!older} onClick={() => older && setDay(older)}>‹</button>
+            <button className="daynav-mid" onClick={() => setDay(null)} aria-label="Revenir au jour le plus récent">
+              <b>{label(sel)}</b>
+              <span>{dayStart(sel).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: sel.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' })}</span>
+            </button>
+            <button className="step" aria-label="Jour suivant" disabled={!newer} onClick={() => newer && setDay(newer)}>›</button>
+          </div>
+          <div className="daynav-sum muted num">
+            {rows[rows.length - 1]?.cumulMl ?? 0} ml · {rows.length} session{rows.length > 1 ? 's' : ''} · {nbBottles} biberon{nbBottles > 1 ? 's' : ''} · non bu {waste.get(sel) ?? 0} ml
+          </div>
+          <section
+            className="day"
+            onTouchStart={(e) => (swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+            onTouchEnd={(e) => {
+              const st = swipe.current
+              swipe.current = null
+              if (!st) return
+              const dx = e.changedTouches[0].clientX - st.x
+              const dy = e.changedTouches[0].clientY - st.y
+              if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+              if (dx > 0 && older) setDay(older) // glisser vers la droite : jour précédent
+              if (dx < 0 && newer) setDay(newer)
+            }}
+          >
             {[...rows].reverse().map((r, i, all) => (
               <Fragment key={r.id}>
                 <SessionCard r={r} onEdit={onEdit} />
@@ -129,8 +156,8 @@ export function Journal({ s, sorted, onEdit }: { s: State; sorted: Feed[]; onEdi
               </Fragment>
             ))}
           </section>
-        )
-      })}
+        </>
+      )}
     </div>
   )
 }
