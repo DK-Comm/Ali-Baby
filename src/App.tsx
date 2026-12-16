@@ -2,13 +2,12 @@ import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { alarmRinging, onRinging, scheduleAlarm, stopAlarm } from './alarm'
-import { FeedSheet } from './components/FeedSheet'
 import { Home } from './components/Home'
 import { Journal } from './components/Journal'
 import { Login } from './components/Login'
 import { SettingsPage } from './components/SettingsPage'
 import { Stats } from './components/Stats'
-import { Feed, liveFeeds, nextFeedAt, withBottles } from './model'
+import { Feed, isActive, liveFeeds, nextFeedAt, withBottles } from './model'
 import { Dock } from './components/Dock'
 import { Growth } from './growth/Growth'
 import { liveMeasures } from './growth/model'
@@ -28,7 +27,8 @@ export default function App() {
   const s = useStore()
   const [tab, setTab] = useState<Tab>('home')
   const [now, setNow] = useState(() => new Date())
-  const [sheet, setSheet] = useState<{ feed: Feed; isNew: boolean } | null>(null)
+  // Session passée en cours de correction : ouverte dans la fiche unique (bandeau).
+  const [editing, setEditing] = useState<Feed | null>(null)
   const sorted = useMemo(() => liveFeeds(s.feeds), [s.feeds])
   const logged = !!s.profile
 
@@ -81,7 +81,7 @@ export default function App() {
   // Geste / bouton « retour » : ferme la fiche, puis replie le bandeau biberon, sinon met l'appli en arrière-plan.
   const back = useRef<() => boolean>(() => false)
   back.current = () => {
-    if (sheet) setSheet(null)
+    if (editing) setEditing(null)
     else if (tab === 'home' && s.dockOpen) setDockOpen(false)
     else if (tab === 'growth' && s.growthDockOpen) setGrowthDockOpen(false)
     else return false
@@ -107,11 +107,14 @@ export default function App() {
     setNow(at)
     saveFeed({ ...withBottles(blankFeed(at), preparedMl > 0 ? [{ preparedMl, drunkMl: null }] : []), ...extras })
   }
-  const openEdit = (f: Feed) => setSheet({ feed: getState().feeds[f.id] ?? f, isNew: false })
-  const lapsFor = (f: Feed): number | null => {
-    const before = sorted.filter((x) => x.id !== f.id && x.ts < f.ts)
-    const prev = before[before.length - 1]
-    return prev ? Math.round((new Date(f.ts).getTime() - new Date(prev.ts).getTime()) / 60000) : null
+  // Appui sur une session : la session en cours s'ouvre dans le bandeau, une session passée en correction.
+  const openEdit = (f: Feed) => {
+    const cur = getState().feeds[f.id] ?? f
+    const last = sorted[sorted.length - 1]
+    if (last && last.id === cur.id && isActive(cur)) {
+      setTab('home')
+      setDockOpen(true)
+    } else setEditing(cur)
   }
 
   return (
@@ -126,7 +129,9 @@ export default function App() {
       {tab === 'stats' && <Stats s={s} sorted={sorted} now={now} />}
       {tab === 'growth' && <Growth s={s} goSettings={() => setTab('settings')} />}
       {tab === 'settings' && <SettingsPage s={s} />}
-      {tab === 'home' && !sheet && <Dock s={s} sorted={sorted} now={now} onStart={start} onDetails={openEdit} open={s.dockOpen} onOpen={setDockOpen} />}
+      {(tab === 'home' || editing) && (
+        <Dock s={s} sorted={sorted} now={now} onStart={start} open={s.dockOpen} onOpen={setDockOpen} editing={editing} onEditEnd={() => setEditing(null)} />
+      )}
       <nav className="nav">
         {TABS.map((t) => (
           <button key={t.id} className={`${tab === t.id ? 'on' : ''}${t.id === 'home' ? ' home-tab' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
@@ -135,7 +140,6 @@ export default function App() {
           </button>
         ))}
       </nav>
-      {sheet && <FeedSheet key={sheet.feed.id} initial={sheet.feed} isNew={sheet.isNew} lapsMin={lapsFor(sheet.feed)} onClose={() => setSheet(null)} />}
     </div>
   )
 }
