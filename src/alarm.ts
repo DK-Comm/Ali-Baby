@@ -7,6 +7,7 @@ import { hhmm } from './model'
 interface BottleAlarmPlugin {
   schedule(o: { at: number; title: string; body: string }): Promise<void>
   cancel(): Promise<void>
+  setSound(o: { on: boolean; volume: number }): Promise<void>
   stop(): Promise<void>
   status(): Promise<{ ringing: boolean }>
   test(o: { in: number }): Promise<void>
@@ -32,6 +33,7 @@ const BottleAlarm = registerPlugin<BottleAlarmPlugin>('BottleAlarm')
 const BASE_ID = 1001
 const MAX = 6
 const CHANNEL = 'biberon'
+const CHANNEL_MUTE = 'biberon_muet' // rappels en vibreur seul (canal créé côté Android)
 let webTimers: ReturnType<typeof setTimeout>[] = []
 let webRinging = false
 const ringListeners = new Set<() => void>()
@@ -109,8 +111,8 @@ export const onRinging = (l: () => void) => {
   return () => void ringListeners.delete(l)
 }
 
-export const scheduleAlarm = async (feedAt: Date | null, reminders: number[], prepMin: number, babyName: string): Promise<void> => {
-  const key = `${feedAt?.getTime() ?? ''}|${reminders.join(',')}|${prepMin}|${babyName}`
+export const scheduleAlarm = async (feedAt: Date | null, reminders: number[], prepMin: number, babyName: string, sound = true, volume = 100): Promise<void> => {
+  const key = `${feedAt?.getTime() ?? ''}|${reminders.join(',')}|${prepMin}|${babyName}|${sound}|${volume}`
   if (key === lastKey) return
   lastKey = key
   const ok = await init().catch(() => false)
@@ -137,6 +139,7 @@ export const scheduleAlarm = async (feedAt: Date | null, reminders: number[], pr
     return
   }
   // L'alarme ne dépend pas de l'autorisation des notifications.
+  await BottleAlarm.setSound({ on: sound, volume }).catch(() => {})
   if (alarmAt) await BottleAlarm.schedule({ at: alarmAt.getTime(), title, body }).catch(() => {})
   else await BottleAlarm.cancel().catch(() => {})
   ringListeners.forEach((l) => l())
@@ -144,7 +147,7 @@ export const scheduleAlarm = async (feedAt: Date | null, reminders: number[], pr
   await LocalNotifications.cancel({ notifications: Array.from({ length: MAX }, (_, i) => ({ id: BASE_ID + i })) }).catch(() => {})
   if (plan.length)
     await LocalNotifications.schedule({
-      notifications: plan.map((r) => ({ id: r.id, title: r.title, body: r.body, channelId: CHANNEL, schedule: { at: r.at, allowWhileIdle: true } })),
+      notifications: plan.map((r) => ({ id: r.id, title: r.title, body: r.body, channelId: sound ? CHANNEL : CHANNEL_MUTE, schedule: { at: r.at, allowWhileIdle: true } })),
     }).catch(() => {})
 }
 

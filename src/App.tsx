@@ -59,8 +59,8 @@ export default function App() {
   // Alarme : reprogrammée dès que le dernier biberon ou l'intervalle change (y compris via la synchro).
   const nextTs = nextFeedAt(sorted, s.settings.intervalMin)?.getTime() ?? null
   useEffect(() => {
-    if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.reminders, s.prepMin, s.settings.babyName)
-  }, [logged, nextTs, s.reminders, s.prepMin, s.settings.babyName])
+    if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.reminders, s.prepMin, s.settings.babyName, s.alarmSound, s.alarmVolume)
+  }, [logged, nextTs, s.reminders, s.prepMin, s.settings.babyName, s.alarmSound, s.alarmVolume])
 
   // Alarme en train de sonner : bandeau pour l'arrêter depuis l'appli.
   const [ringing, setRinging] = useState(false)

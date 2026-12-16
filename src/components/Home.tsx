@@ -2,9 +2,53 @@ import { AlarmWarning } from './AlarmCheck'
 import { bottlesOf, breastSecs, dayKey, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
-import { setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
+import { setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
+
+const Bell = ({ off }: { off?: boolean }) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {off ? (
+      <>
+        <path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5" />
+        <path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7" />
+        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        <path d="m2 2 20 20" />
+      </>
+    ) : (
+      <>
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      </>
+    )}
+  </svg>
+)
+
+/** Son de l'alarme : interrupteur son / vibreur + volume (réglette en triangle). Propre à ce téléphone. */
+const SoundControl = ({ on, volume }: { on: boolean; volume: number }) => (
+  <div className={`sound${on ? ' on' : ''}`}>
+    <label className="sound-top">
+      <Bell off={!on} />
+      <span>{on ? 'Son' : 'Vibreur'}</span>
+      <input type="checkbox" role="switch" className="switch" checked={on} aria-label="Son de l'alarme" onChange={(e) => setAlarmSound(e.target.checked)} />
+    </label>
+    <div className="sound-vol">
+      <span className="wedge" style={{ ['--v' as string]: `${volume}%` }}>
+        <input
+          type="range"
+          min={10}
+          max={100}
+          step={10}
+          value={volume}
+          disabled={!on}
+          aria-label="Volume de l'alarme"
+          onChange={(e) => setAlarmVolume(Number(e.target.value))}
+        />
+      </span>
+      <b className="num">{volume} %</b>
+    </div>
+  </div>
+)
 
 const CHECKS: { key: 'urine' | 'stool' | 'vitD' | 'navel'; label: string }[] = [
   { key: 'urine', label: 'Urine' },
@@ -105,7 +149,6 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
     {
       id: 'next',
       title: 'Prochain biberon',
-      half: true,
       node: (
         <>
           <h2>Prochain biberon</h2>
@@ -119,6 +162,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           ) : (
             <div className="muted">Après le premier biberon enregistré</div>
           )}
+          <SoundControl on={s.alarmSound} volume={s.alarmVolume} />
           {pred.prepareMl > 0 && (
             <div className="muted" style={{ marginTop: 8 }}>
               À préparer : <b style={{ color: 'var(--text)' }}>{pred.prepareMl} ml</b>
@@ -129,14 +173,13 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
     },
     {
       id: 'reminders',
-      half: true,
       title: 'Alarme et rappels',
       node: (
         <>
           <h2>Alarme et rappels</h2>
           <AlarmWarning onFix={goSettings} />
           <div className="big num">{alarmAt ? hhmm(alarmAt) : '—'}</div>
-          <div className="muted">{alarmAt ? (alarmAt > now ? 'alarme sonore' : 'alarme passée') : 'après le premier biberon'}</div>
+          <div className="muted">{alarmAt ? (alarmAt > now ? (s.alarmSound ? 'alarme sonore' : 'vibreur seul') : 'alarme passée') : 'après le premier biberon'}</div>
           <div className="row between prep">
             <button className="step sm" aria-label="Préparation : 5 minutes de moins" disabled={s.prepMin <= 0} onClick={() => setPrepMin(s.prepMin - 5)}>−</button>
             <span className="prep-v"><b className="num">{s.prepMin} min</b><small>préparation</small></span>

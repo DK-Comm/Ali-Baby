@@ -33,6 +33,13 @@ public class AlarmPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Son de l'alarme : activé ou vibreur seul, et volume en % (relatif au volume « alarme » du téléphone). */
+    @PluginMethod
+    public void setSound(PluginCall call) {
+        AlarmService.saveSound(getContext(), call.getBoolean("on", true), call.getInt("volume", 100));
+        call.resolve();
+    }
+
     @PluginMethod
     public void cancel(PluginCall call) {
         AlarmScheduler.cancel(getContext());

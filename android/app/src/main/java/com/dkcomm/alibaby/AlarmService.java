@@ -55,6 +55,12 @@ public class AlarmService extends Service {
         return uri;
     }
 
+    static final String SOUND_PREFS = "bottle_alarm_sound";
+
+    static void saveSound(Context c, boolean on, int volume) {
+        c.getSharedPreferences(SOUND_PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).putInt("volume", Math.max(10, Math.min(100, volume))).apply();
+    }
+
     static void channels(Context c) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -72,6 +78,12 @@ public class AlarmService extends Service {
         snd.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         snd.setBypassDnd(true);
         nm.createNotificationChannel(snd);
+        NotificationChannel mute = new NotificationChannel("biberon_muet", "Prochain biberon (vibreur)", NotificationManager.IMPORTANCE_HIGH);
+        mute.setDescription("Rappels avant le prochain biberon, sans son");
+        mute.setSound(null, null);
+        mute.enableVibration(true);
+        mute.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(mute);
     }
 
     private static NotificationCompat.Builder builder(Context c, String channel, String title, String body) {
@@ -143,11 +155,15 @@ public class AlarmService extends Service {
         } catch (Exception ignored) {}
         AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         Uri uri = alarmUri();
-        try {
+        SharedPreferences sp = getSharedPreferences(SOUND_PREFS, Context.MODE_PRIVATE);
+        boolean soundOn = sp.getBoolean("on", true);
+        float vol = sp.getInt("volume", 100) / 100f;
+        if (soundOn) try {
             player = new MediaPlayer();
             player.setAudioAttributes(attrs);
             player.setDataSource(this, uri);
             player.setLooping(true);
+            player.setVolume(vol, vol);
             player.prepare();
             player.start();
         } catch (Exception e) {
@@ -158,7 +174,10 @@ public class AlarmService extends Service {
                 ringtone = RingtoneManager.getRingtone(this, uri);
                 if (ringtone != null) {
                     ringtone.setAudioAttributes(attrs);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ringtone.setLooping(true);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        ringtone.setLooping(true);
+                        ringtone.setVolume(vol);
+                    }
                     ringtone.play();
                 }
             } catch (Exception ignored) {

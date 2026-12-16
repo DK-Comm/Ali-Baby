@@ -17,6 +17,8 @@ export interface State {
   dirty: string[] // fichiers à pousser : 'YYYY-MM.json' ou 'settings.json'
   shas: Record<string, string> // dernier sha vu par fichier distant
   reminders: number[] // rappels avant le prochain biberon, en minutes (0 = à l'heure) — propres à ce téléphone, donc à chaque parent
+  alarmSound: boolean // alarme sonore (true) ou vibreur seul (false) — propre à ce téléphone
+  alarmVolume: number // volume de l'alarme en %, de 10 à 100, relatif au volume « alarme » d'Android — propre à ce téléphone
   prepMin: number // temps de préparation : l'alarme sonne ce nombre de minutes avant le biberon — propre à ce téléphone
   homeHidden: string[] // cartes masquées sur l'accueil — propre à ce téléphone
   growthDockOpen: boolean // bandeau de saisie de l'onglet Poids
@@ -42,6 +44,8 @@ const load = (): State => {
     shas: {},
     reminders: [15, 10, 5, 0],
     prepMin: 10,
+    alarmSound: true,
+    alarmVolume: 100,
     homeHidden: ['waste', 'weight'],
     growthDockOpen: true,
     statsOrder: [],
@@ -140,6 +144,8 @@ export const disconnectGithub = () => {
 /** Remplace la liste des rappels (minutes avant le biberon, pas de 5, 6 au plus). Mémorisée sur ce téléphone. */
 export const setReminders = (list: number[]) => set({ reminders: cleanReminders(list) })
 
+export const setAlarmSound = (on: boolean) => set({ alarmSound: on })
+export const setAlarmVolume = (v: number) => set({ alarmVolume: Math.min(100, Math.max(10, Math.round(v / 10) * 10)) })
 export const setPrepMin = (m: number) => set({ prepMin: Math.min(60, Math.max(0, Math.round(m / 5) * 5)) })
 export const setHomeHidden = (ids: string[]) => set({ homeHidden: [...new Set(ids)] })
 export const setGrowthDockOpen = (open: boolean) => set({ growthDockOpen: open })
