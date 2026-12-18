@@ -64,7 +64,7 @@ public class AlarmPlugin extends Plugin {
     @PluginMethod
     public void test(PluginCall call) {
         int in = call.getInt("in", 10);
-        AlarmScheduler.test(getContext(), System.currentTimeMillis() + in * 1000L);
+        AlarmScheduler.test(getContext(), System.currentTimeMillis() + in * 1000L, call.getBoolean("real", false));
         call.resolve();
     }
 

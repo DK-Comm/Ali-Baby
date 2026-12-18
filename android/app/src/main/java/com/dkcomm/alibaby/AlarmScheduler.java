@@ -34,9 +34,9 @@ final class AlarmScheduler {
         return new java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.FRENCH).format(new java.util.Date(at));
     }
 
-    /** Alarme d'essai, indépendante de la vraie alarme du biberon. */
-    static void test(Context c, long at) {
-        set(c, at, firePi(c, RC_TEST, "Test de l'alarme", "Si tu entends ceci, l'alarme du biberon fonctionne."));
+    /** Alarme d'essai, indépendante de la vraie alarme du biberon. `real` : même chemin que la vraie (vérification GitHub comprise). */
+    static void test(Context c, long at, boolean real) {
+        set(c, at, firePi(c, RC_TEST, real ? "Simulation de l'alarme du biberon" : "Test de l'alarme", "Si tu entends ceci, l'alarme du biberon fonctionne."));
         AlarmLog.add(c, "Test programmé pour " + hm(at));
     }
 

@@ -102,6 +102,15 @@ export function AlarmCheck() {
           Tester un rappel
         </button>
       </div>
+      <button
+        className="btn"
+        onClick={() => {
+          void testAlarm(60, true)
+          setMsg('Vraie alarme simulée dans 1 min, par le même chemin que l’alarme du biberon : ferme l’appli, verrouille l’écran et attends.')
+        }}
+      >
+        Simuler la vraie alarme (dans 1 min, appli fermée)
+      </button>
       {msg && <div className="muted" style={{ fontSize: 13 }}>{msg}</div>}
       {native && (
         <div className="alog">

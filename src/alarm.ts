@@ -10,7 +10,7 @@ interface BottleAlarmPlugin {
   setSound(o: { on: boolean; volume: number }): Promise<void>
   stop(): Promise<void>
   status(): Promise<{ ringing: boolean }>
-  test(o: { in: number }): Promise<void>
+  test(o: { in: number; real?: boolean }): Promise<void>
   requestNotifications(): Promise<Diagnosis>
   diagnose(): Promise<Diagnosis>
   openSettings(o: { what: SettingKey }): Promise<void>
@@ -246,8 +246,8 @@ export const fixSetting = async (what: SettingKey) => {
 }
 
 /** Alarme d'essai dans `sec` secondes (vraie sonnerie, sans toucher à l'alarme du biberon). */
-export const testAlarm = async (sec = 10) => {
-  if (native()) return BottleAlarm.test({ in: sec })
+export const testAlarm = async (sec = 10, real = false) => {
+  if (native()) return BottleAlarm.test({ in: sec, real })
   setTimeout(() => {
     webRinging = true
     ringListeners.forEach((l) => l())

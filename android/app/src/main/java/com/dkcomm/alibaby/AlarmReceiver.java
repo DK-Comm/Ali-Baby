@@ -15,18 +15,19 @@ public class AlarmReceiver extends BroadcastReceiver {
             AlarmLog.add(context, "Déclenchée par Android");
             final String title = intent.getStringExtra("title");
             final String body = intent.getStringExtra("body");
+            // On sonne TOUT DE SUITE : Android n'autorise le lancement de la sonnerie que quelques secondes après
+            // le déclenchement. La vérification « biberon déjà donné ailleurs » vient ensuite et coupe la sonnerie si besoin.
+            ring(context, title, body);
             boolean test = title != null && title.startsWith("Test");
-            if (test || RemoteCheck.ctx(context).optString("token").isEmpty()) {
-                ring(context, title, body);
-                return;
-            }
-            // Dernière vérification : biberon déjà donné sur l'autre téléphone ? (5 s au plus, sinon on sonne)
+            if (test || RemoteCheck.ctx(context).optString("token").isEmpty()) return;
             final PendingResult pr = goAsync();
             new Thread(() -> {
                 try {
-                    if (!RemoteCheck.check(context, "Avant de sonner")) ring(context, title, body);
-                } catch (Exception e) {
-                    ring(context, title, body);
+                    if (RemoteCheck.check(context, "Pendant la sonnerie")) {
+                        AlarmService.stop(context);
+                        AlarmLog.add(context, "Sonnerie coupée : biberon déjà donné sur l'autre téléphone");
+                    }
+                } catch (Exception ignored) {
                 } finally {
                     pr.finish();
                 }
@@ -55,6 +56,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         if (body != null) ring.putExtra("body", body);
         try {
             ContextCompat.startForegroundService(context, ring);
+            AlarmLog.add(context, "Sonnerie lancée");
         } catch (RuntimeException e) {
             AlarmLog.add(context, "Service refusé (" + e.getClass().getSimpleName() + ") : notification de secours");
             // Le système refuse le service (économie d'énergie…) : notification d'alarme avec sonnerie, au minimum.
