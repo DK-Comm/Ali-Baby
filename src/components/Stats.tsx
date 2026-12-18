@@ -234,9 +234,9 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
           chartCard('wasteChart', 'Lait non bu'),
           chartCard('breast', 'Sein', (
             bKeys.length ? (
-              <div className="row between breast-sum">
+              <div className="breast-sum">
                 <span><b className="num">{fmtMin(bAvgMin)}</b><small className="muted">{range === 'jour' ? 'ce jour' : 'par jour'}</small></span>
-                <span><b className="num">{range === 'jour' ? bTotN : bAvgN.toFixed(1).replace('.', ',')}</b><small className="muted">{range === 'jour' ? 'tétées' : 'tétées / jour'}</small></span>
+                <span><b className="num">{range === 'jour' ? bTotN : bAvgN.toFixed(1).replace('.', ',')}</b><small className="muted">{range === 'jour' ? 'tétées' : 'tétées/jour'}</small></span>
                 <span><b className="num">{bTotN ? fmtMin(bTotMin / bTotN) : '—'}</b><small className="muted">par tétée</small></span>
                 {range !== 'jour' && <span><b className="num">{fmtMin(bTotMin)}</b><small className="muted">au total</small></span>}
               </div>

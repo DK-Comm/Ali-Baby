@@ -559,3 +559,8 @@ button.nx-alarm { width: 100%; background: none; border-left: 0; border-right: 0
 .tot-grid b { white-space: nowrap; font-size: clamp(17px, 5.6vw, 24px); line-height: 1.15; }
 .tot-grid b small { font-size: 0.55em; margin-left: 1px; }
 .tot-grid > span > small { margin-top: 2px; }
+/* Bloc Sein : colonnes égales, chiffres alignés, libellés sur une ligne */
+.breast-sum { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; gap: 4px; text-align: center; }
+.breast-sum span { align-items: center; min-width: 0; }
+.breast-sum b { white-space: nowrap; font-size: clamp(15px, 4.6vw, 18px); line-height: 1.2; }
+.breast-sum small { white-space: nowrap; font-size: 11.5px; }
