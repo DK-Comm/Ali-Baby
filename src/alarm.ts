@@ -15,7 +15,32 @@ interface BottleAlarmPlugin {
   diagnose(): Promise<Diagnosis>
   openSettings(o: { what: SettingKey }): Promise<void>
   log(o: { msg: string }): Promise<void>
+  setRemote(o: RemoteContext): Promise<void>
   history(): Promise<{ items: AlarmEvent[] }>
+}
+/** Ce dont le téléphone a besoin pour vérifier seul, appli fermée, qu'un biberon n'a pas été donné ailleurs. */
+export interface RemoteContext {
+  token: string
+  owner: string
+  repo: string
+  baseTs: string // dernier biberon connu ici
+  feedAt: number // biberon pour lequel ce téléphone sonne (ms), 0 si aucun
+  intervalMin: number
+  prepMin: number
+  reminders: number[]
+  me: string
+  babyName: string
+  dutyBase: string
+  dutyWho: string[]
+}
+let lastRemote = ''
+/** Transmis au module Android à chaque changement (vérification juste avant les rappels et avant de sonner). */
+export const setRemoteContext = (o: RemoteContext) => {
+  if (!Capacitor.isNativePlatform()) return
+  const k = JSON.stringify(o)
+  if (k === lastRemote) return
+  lastRemote = k
+  void BottleAlarm.setRemote(o).catch(() => {})
 }
 export interface AlarmEvent {
   t: number

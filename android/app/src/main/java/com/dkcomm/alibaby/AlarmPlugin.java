@@ -105,6 +105,13 @@ public class AlarmPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Contexte pour la vérification à distance (dépôt, dernier biberon, tour de garde, rappels). */
+    @PluginMethod
+    public void setRemote(PluginCall call) {
+        RemoteCheck.save(getContext(), call.getData());
+        call.resolve();
+    }
+
     /** Ajoute une ligne à l'historique de l'alarme (événements côté appli). */
     @PluginMethod
     public void log(PluginCall call) {

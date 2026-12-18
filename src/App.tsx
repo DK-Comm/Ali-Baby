@@ -1,7 +1,7 @@
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { alarmRinging, onRinging, scheduleAlarm, stopAlarm } from './alarm'
+import { alarmRinging, onRinging, scheduleAlarm, setRemoteContext, stopAlarm } from './alarm'
 import { Home } from './components/Home'
 import { Journal } from './components/Journal'
 import { Login } from './components/Login'
@@ -69,6 +69,26 @@ export default function App() {
   useEffect(() => {
     if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.reminders, s.prepMin, s.settings.babyName, s.alarmSound, s.alarmVolume, dutyNote)
   }, [logged, nextTs, s.reminders, s.prepMin, s.settings.babyName, s.alarmSound, s.alarmVolume, dutyNote])
+  // Appli fermée : le téléphone vérifie seul sur GitHub, avant les rappels et avant de sonner, qu'un biberon
+  // n'a pas déjà été donné sur l'autre téléphone (alarme et rappels recalés si c'est le cas).
+  const baseTs = sorted[sorted.length - 1]?.ts ?? ''
+  useEffect(() => {
+    if (!logged) return
+    setRemoteContext({
+      token: s.profile?.token ?? '',
+      owner: s.profile?.owner ?? '',
+      repo: s.profile?.repo ?? '',
+      baseTs,
+      feedAt: nextTs ?? 0,
+      intervalMin: s.settings.intervalMin,
+      prepMin: s.prepMin,
+      reminders: s.reminders,
+      me,
+      babyName: s.settings.babyName,
+      dutyBase: s.settings.duty?.base ?? '',
+      dutyWho: s.settings.duty?.who ?? [],
+    })
+  }, [logged, s.profile, baseTs, nextTs, s.settings.intervalMin, s.prepMin, s.reminders, me, s.settings.babyName, s.settings.duty])
 
   // Alarme en train de sonner : bandeau pour l'arrêter depuis l'appli.
   const [ringing, setRinging] = useState(false)
