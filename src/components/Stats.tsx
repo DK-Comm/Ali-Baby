@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addDays, dayKey, dayStart, dayTotals, Feed, fmtDuration, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
+import { addDays, breastSecs, dayKey, dayStart, dayTotals, Feed, fmtDuration, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
 import { State, setChartView, setStatsOrder } from '../store'
 import { SortableCards } from './SortableCards'
 import { BarChart, BarItem, DayChart } from './Charts'
@@ -47,6 +47,39 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
     }
   })
 
+  // Sein : minutes et nombre de tétées par jour.
+  const breastDay = new Map<string, { min: number; n: number }>()
+  for (const f of sorted) {
+    // Un chrono resté lancé (oubli) ne compte que pour une heure au plus.
+    const b = breastSecs(f, f.breastStart ? new Date(Math.min(now.getTime(), new Date(f.breastStart).getTime() + 3600000)) : now)
+    const sec = b.L + b.R || (f.breastMin ?? 0) * 60
+    if (sec <= 0) continue
+    const k = dayKey(f.ts)
+    const e = breastDay.get(k) ?? { min: 0, n: 0 }
+    e.min += sec / 60
+    e.n += 1
+    breastDay.set(k, e)
+  }
+  const breastItems: BarItem[] = keys.map((k) => {
+    const e = breastDay.get(k)
+    const d = dayStart(k)
+    const long = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
+    return {
+      key: k,
+      label: keys.length <= 7 ? d.toLocaleDateString('fr-FR', { weekday: 'short' }) : `${d.getDate()}/${d.getMonth() + 1}`,
+      value: Math.round(e?.min ?? 0),
+      dim: k === today,
+      tip: e ? `${long} · ${Math.round(e.min)} min de sein · ${e.n} tétée${e.n > 1 ? 's' : ''}` : `${long} · pas de tétée`,
+    }
+  })
+  const bKeys = keys.filter((k) => breastDay.has(k))
+  const bFull = bKeys.filter((k) => k !== today)
+  const bBase = bFull.length ? bFull : bKeys
+  const bTotMin = bKeys.reduce((a, k) => a + breastDay.get(k)!.min, 0)
+  const bTotN = bKeys.reduce((a, k) => a + breastDay.get(k)!.n, 0)
+  const bAvgMin = bBase.length ? bBase.reduce((a, k) => a + breastDay.get(k)!.min, 0) / bBase.length : 0
+  const bAvgN = bBase.length ? bBase.reduce((a, k) => a + breastDay.get(k)!.n, 0) / bBase.length : 0
+
   // Indicateurs : moyennes sur les jours complets (hors aujourd'hui) quand il y en a.
   const full = keys.filter((k) => k !== today && totals.has(k))
   const base = full.length ? full : keys.filter((k) => totals.has(k))
@@ -89,7 +122,7 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
       </div>
 
       <SortableCards
-        order={s.statsOrder}
+        order={s.statsOrder.length && !s.statsOrder.includes('breast') ? s.statsOrder.flatMap((id) => (id === 'main' ? ['main', 'breast'] : [id])) : s.statsOrder}
         onOrder={setStatsOrder}
         cards={[
           {
@@ -142,6 +175,27 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
           },
           ...(range !== 'jour'
             ? [
+                {
+                  id: 'breast',
+                  node: (
+                    <>
+          <h2>Sein · minutes par jour</h2>
+          {bKeys.length ? (
+            <>
+              <BarChart items={breastItems} height={140} unit="min" tone="breast" />
+              <div className="row between breast-sum">
+                <span><b className="num">{fmtDuration(bAvgMin)}</b><small className="muted">par jour</small></span>
+                <span><b className="num">{bAvgN.toFixed(1).replace('.', ',')}</b><small className="muted">tétées / jour</small></span>
+                <span><b className="num">{bTotN ? fmtDuration(bTotMin / bTotN) : '—'}</b><small className="muted">par tétée</small></span>
+                <span><b className="num">{fmtDuration(bTotMin)}</b><small className="muted">au total</small></span>
+              </div>
+            </>
+          ) : (
+            <div className="muted">Aucune tétée sur la période</div>
+          )}
+                    </>
+                  ),
+                },
                 {
                   id: 'profile',
                   node: (

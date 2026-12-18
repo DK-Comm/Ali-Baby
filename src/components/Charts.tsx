@@ -309,7 +309,7 @@ export interface BarItem {
 }
 
 /** Barres (une série) avec, en option, une cible par barre tracée en pointillés. */
-export function BarChart({ items, height = 170, unit = 'ml' }: { items: BarItem[]; height?: number; unit?: string }) {
+export function BarChart({ items, height = 170, unit = 'ml', tone }: { items: BarItem[]; height?: number; unit?: string; tone?: 'breast' }) {
   const top = 22
   const base = height - 25
   const { ref, tip, show, hide, toVb } = useTip()
@@ -360,7 +360,7 @@ export function BarChart({ items, height = 170, unit = 'ml' }: { items: BarItem[
         )}
         {items.map((it, i) =>
           it.value > 0 ? (
-            <path key={it.key} className={`bar${it.dim ? ' dim' : ''}`} d={bar(i, it.value)} opacity={hot != null && hot !== i ? 0.55 : undefined} />
+            <path key={it.key} className={`bar${tone ? ` ${tone}` : ''}${it.dim ? ' dim' : ''}`} d={bar(i, it.value)} opacity={hot != null && hot !== i ? 0.55 : undefined} />
           ) : null,
         )}
         {tgt && <path className="target" d={tgt} fill="none" />}
