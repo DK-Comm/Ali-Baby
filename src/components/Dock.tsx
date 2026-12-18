@@ -249,6 +249,9 @@ function Bottles({
 function Breast({ feed, onTap, onSet }: { feed: Feed | null; onTap?: () => void; onSet?: (secs: number) => void }) {
   const running = !!feed?.breastStart
   const [tick, setTick] = useState(() => Date.now())
+  // Le bandeau vient de s'ouvrir : un appui dans la seconde qui suit est le doigt qui l'ouvrait, pas un départ de tétée.
+  const [shownAt] = useState(() => Date.now())
+  const tap = onTap && (() => { if (Date.now() - shownAt > 900) onTap() })
   useEffect(() => {
     if (!running) return
     setTick(Date.now())
@@ -267,7 +270,7 @@ function Breast({ feed, onTap, onSet }: { feed: Feed | null; onTap?: () => void;
           <button className="step sm" aria-label="Une minute de plus" onClick={() => onSet(total + 60)}>+</button>
         </div>
       ) : (
-        <button className={`chr tap${running ? ' run' : ''}`} aria-pressed={running} aria-label="Chrono sein" onClick={onTap}>
+        <button className={`chr tap${running ? ' run' : ''}`} aria-pressed={running} aria-label="Chrono sein" onClick={tap}>
           <b className="num">{fmtDur(total)}</b>
           <small>{running ? 'fin' : total ? 'reprendre' : 'début'}</small>
         </button>
@@ -390,7 +393,18 @@ function Ongoing({ feed, idx, no, open, onOpen }: { feed: Feed; idx: number; no:
         }}
         liveRest={{ value: rest, set: setRest }}
       />
-      <Breast feed={feed} onTap={() => saveFeed(tapBreast(latest(), feed.breastSide ?? 'L', new Date()))} />
+      <Breast
+        feed={feed}
+        onTap={() => {
+          const at = new Date()
+          const next = tapBreast(latest(), feed.breastSide ?? 'L', at)
+          const b = breastSecs(next, at)
+          // Lancé par erreur : arrêté en moins de 15 s, sans biberon, case ni note → on n'en garde pas trace.
+          const empty = !next.breastStart && b.L + b.R < 15 && !bottlesOf(next).length && !next.urine && !next.stool && !next.vitD && !next.navel && !next.notes && next.tempC == null
+          if (empty) deleteFeed(next.id)
+          else saveFeed(next)
+        }}
+      />
       <div className="row" style={{ gap: 8 }}>
         <button className="btn" onClick={() => onOpen(false)}>Fermer</button>
         <button className="cta grow" onClick={finish}>✓ Terminer</button>
