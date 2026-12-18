@@ -11,11 +11,21 @@ final class AlarmScheduler {
     static final String PREFS = "bottle_alarm";
     private static final int RC_FIRE = 4201;
     private static final int RC_TEST = 4205;
+    private static final int RC_SNOOZE = 4209;
+    private static final int RC_BACKUP = 4211;
+    /** Relance si l'alarme n'a pas été arrêtée à la main (service bloqué, personne réveillée, etc.). */
+    static final long BACKUP_MS = 6 * 60 * 1000;
 
     private AlarmScheduler() {}
 
     private static PendingIntent firePi(Context c, int rc, String title, String body) {
+        return firePi(c, rc, title, body, 0);
+    }
+
+    private static PendingIntent firePi(Context c, int rc, String title, String body, long alarmFor) {
         Intent i = new Intent(c, AlarmReceiver.class).setAction(AlarmReceiver.ACTION_FIRE);
+        if (alarmFor > 0) i.putExtra("for", alarmFor);
+        if (rc == RC_BACKUP) i.putExtra("backup", true);
         if (title != null) i.putExtra("title", title);
         if (body != null) i.putExtra("body", body);
         return PendingIntent.getBroadcast(c, rc, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -26,8 +36,9 @@ final class AlarmScheduler {
         p.edit().putLong("at", at).putString("title", title).putString("body", body).apply();
         // Ne pas couper une alarme en train de sonner : l'appli reprogramme à chaque ouverture,
         // y compris quand c'est l'alarme elle-même qui l'ouvre en plein écran.
-        boolean ok = set(c, at, firePi(c, RC_FIRE, title, body));
-        AlarmLog.add(c, "Programmée pour " + hm(at) + (ok ? "" : " (mode dégradé : alarmes exactes refusées)"));
+        boolean ok = set(c, at, firePi(c, RC_FIRE, title, body, at));
+        set(c, at + BACKUP_MS, firePi(c, RC_BACKUP, title, body, at));
+        AlarmLog.add(c, "Programmée pour " + hm(at) + ", relance " + hm(at + BACKUP_MS) + " si non arrêtée" + (ok ? "" : " (mode dégradé : alarmes exactes refusées)"));
     }
 
     static String hm(long at) {
@@ -54,6 +65,22 @@ final class AlarmScheduler {
         }
     }
 
+    /** « Encore 5 min » sur l'écran d'alarme. */
+    static void snooze(Context c, String title, String body) {
+        long at = System.currentTimeMillis() + 5 * 60 * 1000;
+        set(c, at, firePi(c, RC_SNOOZE, title, body));
+        AlarmLog.add(c, "Rappel d'alarme programmé pour " + hm(at));
+    }
+
+    /** L'alarme `alarmFor` a été arrêtée par quelqu'un : pas de relance. */
+    static void ack(Context c, long alarmFor) {
+        if (alarmFor > 0) c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("ack", alarmFor).apply();
+    }
+
+    static boolean acked(Context c, long alarmFor) {
+        return alarmFor > 0 && c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("ack", 0) == alarmFor;
+    }
+
     static long next(Context c) {
         long at = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("at", 0);
         return at > System.currentTimeMillis() ? at : 0;
@@ -61,10 +88,15 @@ final class AlarmScheduler {
 
     static void cancel(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        if (am != null) am.cancel(firePi(c, RC_FIRE, null, null));
+        if (am != null) {
+            am.cancel(firePi(c, RC_FIRE, null, null));
+            am.cancel(firePi(c, RC_BACKUP, null, null));
+            am.cancel(firePi(c, RC_SNOOZE, null, null));
+        }
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (p.getLong("at", 0) > System.currentTimeMillis()) AlarmLog.add(c, "Annulée (prévue " + hm(p.getLong("at", 0)) + ")");
-        p.edit().clear().apply();
+        long ack = p.getLong("ack", 0);
+        p.edit().clear().putLong("ack", ack).apply();
         // La sonnerie en cours n'est arrêtée que par l'utilisateur ou par un nouveau biberon (côté appli).
     }
 
@@ -73,7 +105,8 @@ final class AlarmScheduler {
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long at = p.getLong("at", 0);
         if (at > System.currentTimeMillis()) {
-            set(c, at, firePi(c, RC_FIRE, p.getString("title", null), p.getString("body", null)));
+            set(c, at, firePi(c, RC_FIRE, p.getString("title", null), p.getString("body", null), at));
+            set(c, at + BACKUP_MS, firePi(c, RC_BACKUP, p.getString("title", null), p.getString("body", null), at));
             AlarmLog.add(c, "Reprogrammée après redémarrage / mise à jour : " + hm(at));
         }
     }

@@ -49,7 +49,7 @@ public class AlarmPlugin extends Plugin {
     /** Coupe la sonnerie en cours sans toucher à la prochaine alarme. */
     @PluginMethod
     public void stop(PluginCall call) {
-        AlarmService.stop(getContext());
+        AlarmService.stopByUser(getContext(), "Arrêtée depuis l'appli");
         call.resolve();
     }
 
