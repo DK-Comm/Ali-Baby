@@ -97,6 +97,8 @@ export function DayChart({ rows, target, nowH, view, onView, only }: { rows: Row
   const total = rows.length ? rows[rows.length - 1].cumulMl : 0
   const all = itemsOf(rows)
   const items = filterItems(all, only, view)
+  // Biberon et non bu partagent la même échelle (celle des biberons), pour comparer les deux cartes.
+  const shared = only === 'bib' || only === 'waste' ? niceMax(Math.max(1, ...all.filter((i) => i.kind === 'bib').map((i) => Math.max(i.v, i.w))) * 1.05) : undefined
   const hasSein = all.some((i) => i.kind === 'sein')
   const hasWaste = all.some((i) => i.w > 0)
   const wasted = all.reduce((a, i) => a + i.w, 0)
@@ -139,11 +141,11 @@ export function DayChart({ rows, target, nowH, view, onView, only }: { rows: Row
       {items.length === 0 ? (
         <div className="muted chart-empty">{only === 'sein' ? 'Aucune tétée ce jour' : only === 'waste' ? 'Aucun lait non bu ce jour' : 'Aucun biberon enregistré'}</div>
       ) : view === 'cols' ? (
-        <ColsView items={items} />
+        <ColsView items={items} fixed={shared} />
       ) : view === 'axe' ? (
-        <AxeView items={items} nowH={nowH} />
+        <AxeView items={items} nowH={nowH} fixed={shared} />
       ) : (
-        <FriseView items={items} />
+        <FriseView items={items} fixed={shared} />
       )}
     </div>
   )
@@ -154,13 +156,13 @@ const scaleOf = (items: Item[]) => niceMax(Math.max(items.some((i) => i.min || i
 const seinH = (min: number, max: number) => (Math.min(min, 60) / 60) * max
 
 /** A · Colonnes régulières : une colonne par prise, heure écrite à la verticale dessous. */
-function ColsView({ items }: { items: Item[] }) {
+function ColsView({ items, fixed }: { items: Item[]; fixed?: number }) {
   const { ref, tip, show, hide } = useTip()
   const [hot, setHot] = useState<number | null>(null)
   const top = 18
   const base = 140
   const H = base + 44
-  const max = scaleOf(items)
+  const max = fixed ?? scaleOf(items)
   const y = (v: number) => base - (v / max) * (base - top)
   const cw = (W - PL - PR) / Math.max(items.length, 6)
   const bw = Math.min(22, cw * 0.66)
@@ -196,10 +198,10 @@ function ColsView({ items }: { items: Item[] }) {
 }
 
 /** B · Frise verticale : une ligne par prise, de haut en bas, espacée selon le temps réel (laps dans les grands écarts). */
-function FriseView({ items }: { items: Item[] }) {
+function FriseView({ items, fixed }: { items: Item[]; fixed?: number }) {
   const X0 = 50
   const maxW = W - X0 - 52
-  const max = scaleOf(items)
+  const max = fixed ?? scaleOf(items)
   const rowH = 19
   let yy = 4
   const rows = items.map((it, i) => {
@@ -244,7 +246,7 @@ function FriseView({ items }: { items: Item[] }) {
 }
 
 /** C · Axe des heures 0-24 h : biberons en bâtons à leur heure, sein dans un couloir à sa vraie durée. */
-function AxeView({ items, nowH }: { items: Item[]; nowH: number | null }) {
+function AxeView({ items, nowH, fixed }: { items: Item[]; nowH: number | null; fixed?: number }) {
   const { ref, tip, show, hide } = useTip()
   const [hot, setHot] = useState<number | null>(null)
   const bib = items.filter((i) => i.kind === 'bib')
@@ -253,7 +255,7 @@ function AxeView({ items, nowH }: { items: Item[]; nowH: number | null }) {
   const base = bib.length ? 118 : 4
   const lane = base + 16
   const H = lane + 62
-  const max = scaleOf(items)
+  const max = fixed ?? scaleOf(items)
   const x = (h: number) => PL + (h / 24) * (W - PL - PR - 6)
   const y = (v: number) => base - (v / max) * (base - top)
   const sein = items.filter((i) => i.kind === 'sein')
@@ -463,6 +465,9 @@ const sersOf = (days: PDay[], only?: Only): Ser[] =>
 export function PeriodChart({ days, view, onView, only }: { days: PDay[]; view: ChartView; onView: (v: ChartView) => void; only?: Only }) {
   const mode = MODES[only ?? 'all']
   const sers = sersOf(days, only)
+  const same = only === 'bib' || only === 'waste'
+  const fixed = same ? Math.max(1, ...days.map((d) => Math.max(d.ml, d.waste, d.reco ?? 0))) : undefined
+  const evMax = same ? Math.max(1, ...days.flatMap((d) => d.ev.map((e) => Math.max(e.ml, e.w)))) : undefined
   const hasSein = !only && days.some((d) => d.bMin > 0)
   const hasWaste = !only && days.some((d) => d.waste > 0)
   const empty = !sers.some((x) => x.main > 0 || x.side > 0 || x.extra > 0)
@@ -487,25 +492,25 @@ export function PeriodChart({ days, view, onView, only }: { days: PDay[]; view: 
       {empty ? (
         <div className="muted chart-empty">Aucune donnée sur la période</div>
       ) : view === 'cols' ? (
-        <PCols sers={sers} mode={mode} target={!only || only === 'bib'} />
+        <PCols sers={sers} mode={mode} target={!only || only === 'bib'} fixed={fixed} />
       ) : view === 'axe' ? (
-        <PHours sers={sers} mode={mode} />
+        <PHours sers={sers} mode={mode} fixed={evMax} />
       ) : (
-        <PFrise sers={sers} mode={mode} />
+        <PFrise sers={sers} mode={mode} fixed={fixed} />
       )}
     </div>
   )
 }
 
 /** Colonnes : une colonne par jour ; dans le graphe combiné, barre mauve du sein à droite (échelle de droite). */
-function PCols({ sers, mode, target }: { sers: Ser[]; mode: Mode; target: boolean }) {
+function PCols({ sers, mode, target, fixed }: { sers: Ser[]; mode: Mode; target: boolean; fixed?: number }) {
   const H = 190, top = 14, base = H - 24
   const hasSide = mode.side && sers.some((x) => x.side > 0)
   const PRR = hasSide ? 34 : 6
   const PLL = mode.min ? 40 : PL
   const { ref, tip, show, hide, toVb } = useTip()
   const [hot, setHot] = useState<number | null>(null)
-  const max = niceMax(Math.max(...sers.map((x) => Math.max(x.main + x.extra, target ? x.d.reco ?? 0 : 0)), 0) * 1.05)
+  const max = niceMax((fixed ?? Math.max(...sers.map((x) => Math.max(x.main + x.extra, target ? x.d.reco ?? 0 : 0)), 0)) * 1.05)
   const smax = niceMax(Math.max(...sers.map((x) => x.side), 0) * 1.05)
   const n = Math.max(sers.length, 1)
   const slot = (W - PLL - PRR) / n
@@ -561,13 +566,13 @@ const upToToday = <T extends { d: PDay }>(xs: T[]) => {
 }
 
 /** Frise : une ligne par jour (le plus récent en haut), valeurs à droite. */
-function PFrise({ sers, mode }: { sers: Ser[]; mode: Mode }) {
+function PFrise({ sers, mode, fixed }: { sers: Ser[]; mode: Mode; fixed?: number }) {
   const rows = upToToday(sers).reverse()
   const hasSide = mode.side && sers.some((x) => x.side > 0)
   const RH = hasSide ? 26 : 20, PLL = 46, PRR = 92, top = 4
   const H = top + rows.length * RH + 4
   const { ref, tip, show, hide } = useTip()
-  const max = Math.max(...sers.map((x) => x.main + x.extra), 1)
+  const max = fixed ?? Math.max(...sers.map((x) => x.main + x.extra), 1)
   const smax = Math.max(...sers.map((x) => x.side), 1)
   const len = W - PLL - PRR
   return (
@@ -596,14 +601,14 @@ function PFrise({ sers, mode }: { sers: Ser[]; mode: Mode }) {
 }
 
 /** Heures : une ligne par jour sur 0-24 h, un point par biberon (taille selon la quantité), un trait mauve par tétée. */
-function PHours({ sers, mode }: { sers: Ser[]; mode: Mode }) {
+function PHours({ sers, mode, fixed }: { sers: Ser[]; mode: Mode; fixed?: number }) {
   const rows = upToToday(sers).reverse()
   const RH = rows.length > 14 ? 16 : 24, PLL = 46, PRR = 8, top = 16
   const H = top + rows.length * RH + 4
   const { ref, tip, show, hide } = useTip()
   const len = W - PLL - PRR
   const x = (h: number) => PLL + (h / 24) * len
-  const maxMl = Math.max(...sers.flatMap((s) => s.d.ev.map(mode.dot)), 1)
+  const maxMl = fixed ?? Math.max(...sers.flatMap((s) => s.d.ev.map(mode.dot)), 1)
   return (
     <div className="chart-box" ref={ref} onPointerLeave={hide}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img">
