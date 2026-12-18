@@ -542,3 +542,6 @@ button.nx-alarm { width: 100%; background: none; border-left: 0; border-right: 0
 .chart .dot { fill: var(--accent); fill-opacity: 0.85; }
 .period-nav { margin: 6px 0 4px; }
 .period-nav .daynav-mid b { text-transform: none; }
+.chart .dot.waste { fill: #e0483e; }
+.chart .waste-t { fill: #e0483e; }
+.chart .fr-v.sein-t { fill: #8a55cc; }

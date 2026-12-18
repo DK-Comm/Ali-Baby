@@ -287,7 +287,14 @@ export const fmtClock = (sec: number): string =>
 /** Durée de tétée : 12'30" (minutes ' secondes "). */
 export const fmtDur = (sec: number): string => {
   const s = Math.max(0, Math.round(sec))
-  return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`
+  const ms = `${String(s % 60).padStart(2, '0')}"`
+  return s >= 3600 ? `${Math.floor(s / 3600)}h${String(Math.floor(s / 60) % 60).padStart(2, '0')}'${ms}` : `${Math.floor(s / 60)}'${ms}`
+}
+
+/** Durée en minutes : 26' ou, à partir d'une heure, 1h05'. */
+export const fmtMin = (min: number): string => {
+  const m = Math.max(0, Math.round(min))
+  return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}'` : `${m}'`
 }
 
 /** Recalcule les totaux de la session à partir de ses biberons. */

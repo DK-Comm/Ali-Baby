@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { addDays, breastSecs, dayKey, dayStart, dayTotals, Feed, fmtDuration, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
-import { State, setChartView, setStatsOrder } from '../store'
+import { addDays, breastSecs, dayKey, dayStart, dayTotals, Feed, fmtDuration, fmtMin, isOpen, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
+import { ChartView, State, setStatsOrder, setStatsView } from '../store'
 import { SortableCards } from './SortableCards'
-import { BarChart, BarItem, DayChart, PDay, PeriodChart } from './Charts'
+import { BarChart, BarItem, DayChart, Only, PDay, PeriodChart } from './Charts'
 
 type Range = 'jour' | 'semaine' | 'mois' | 'tout'
 const RANGES: { id: Range; label: string }[] = [
@@ -76,7 +76,7 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
     if (k0 >= from && k0 <= to) {
       const d = new Date(f.ts)
       const list = evDay.get(k0) ?? []
-      list.push({ h: d.getHours() + d.getMinutes() / 60, ml: f.bottleMl, bMin: bSec(f) / 60 })
+      list.push({ h: d.getHours() + d.getMinutes() / 60, ml: f.bottleMl, w: f.preparedMl != null && !isOpen(f) ? Math.max(0, f.preparedMl - f.bottleMl) : 0, bMin: bSec(f) / 60 })
       evDay.set(k0, list)
     }
     const sec = bSec(f)
@@ -87,18 +87,6 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
     e.n += 1
     breastDay.set(k, e)
   }
-  const breastItems: BarItem[] = keys.map((k) => {
-    const e = breastDay.get(k)
-    const d = dayStart(k)
-    const long = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
-    return {
-      key: k,
-      label: keys.length <= 7 ? d.toLocaleDateString('fr-FR', { weekday: 'short' }) : `${d.getDate()}/${d.getMonth() + 1}`,
-      value: Math.round(e?.min ?? 0),
-      dim: k === today,
-      tip: e ? `${long} · ${Math.round(e.min)} min de sein · ${e.n} tétée${e.n > 1 ? 's' : ''}` : `${long} · pas de tétée`,
-    }
-  })
   const pdays: PDay[] = items.map((it) => {
     const d = dayStart(it.key)
     const e = breastDay.get(it.key)
@@ -156,6 +144,37 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
   const pred = predictNext(sorted, s.settings, now)
   const name = s.settings.babyName || 'Bébé'
 
+  const CHARTS = ['main', 'bibChart', 'wasteChart', 'breast']
+  const withCharts = (o: string[]) => {
+    if (!o.length) return o
+    const rest = o.filter((id) => !CHARTS.includes(id))
+    const at = Math.max(0, o.indexOf('main'))
+    // Les 4 graphes déjà rangés par l'utilisateur gardent leur ordre ; sinon ordre par défaut.
+    const charts = CHARTS.every((id) => o.includes(id)) ? o.filter((id) => CHARTS.includes(id)) : CHARTS
+    return [...rest.slice(0, at), ...charts, ...rest.slice(at)]
+  }
+  const ONLY: Record<string, Only | undefined> = { main: undefined, bibChart: 'bib', wasteChart: 'waste', breast: 'sein' }
+  const chartCard = (id: string, title: string, foot?: React.ReactNode) => {
+    const view = s.statsViews[id] ?? s.chartView
+    const onView = (v: ChartView) => setStatsView(id, v)
+    const only = ONLY[id]
+    return {
+      id,
+      node: (
+        <>
+          <h2>{title}</h2>
+          {range === 'jour' ? (
+            <DayChart rows={rowsForDay(sorted, day, s.settings.intervalMin)} target={only ? null : recommendedMl(s.settings, dayStart(day))} nowH={day === today ? now.getHours() + now.getMinutes() / 60 : null} view={view} onView={onView} only={only} />
+          ) : (
+            <PeriodChart days={pdays} view={view} onView={onView} only={only} />
+          )}
+          {id === 'wasteChart' && range !== 'jour' && <div className="muted" style={{ marginTop: 6 }}>Non bu : {waste.wasted} ml sur la période · {wasteAll} ml depuis le début</div>}
+          {foot}
+        </>
+      ),
+    }
+  }
+
   return (
     <div className="page">
       <div className="topbar"><h1>Statistiques</h1></div>
@@ -164,6 +183,16 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
           <button key={r.id} role="tab" aria-selected={range === r.id} className={range === r.id ? 'on' : ''} onClick={() => pick(r.id)}>{r.label}</button>
         ))}
       </div>
+      {range === 'jour' && (
+        <div className="daynav period-nav">
+          <button className="step" aria-label="Jour précédent" disabled={day <= first} onClick={() => setDay(addDays(day, -1))}>‹</button>
+          <button className="daynav-mid" onClick={() => setDay(today)} aria-label="Revenir à aujourd’hui">
+            <b>{fmtD(day, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</b>
+            <span>{day === today ? 'aujourd’hui' : day === addDays(today, -1) ? 'hier' : `il y a ${Math.round((dayStart(today).getTime() - dayStart(day).getTime()) / 86400000)} jours`}</span>
+          </button>
+          <button className="step" aria-label="Jour suivant" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>›</button>
+        </div>
+      )}
       {(range === 'semaine' || range === 'mois') && (
         <div className="daynav period-nav">
           <button className="step" aria-label={range === 'semaine' ? 'Semaine précédente' : 'Mois précédent'} disabled={!canPrev} onClick={() => setOff(off + 1)}>‹</button>
@@ -176,28 +205,22 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
       )}
 
       <SortableCards
-        order={s.statsOrder.length && !s.statsOrder.includes('breast') ? s.statsOrder.flatMap((id) => (id === 'main' ? ['main', 'breast'] : [id])) : s.statsOrder}
+        order={withCharts(s.statsOrder)}
         onOrder={setStatsOrder}
         cards={[
-          {
-            id: 'main',
-            node: range === 'jour' ? (
-              <>
-          <div className="row between" style={{ marginBottom: 6 }}>
-            <button className="btn" aria-label="Jour précédent" onClick={() => setDay(addDays(day, -1))}>‹</button>
-            <b>{dayStart(day).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>
-            <button className="btn" aria-label="Jour suivant" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>›</button>
-          </div>
-          <DayChart rows={rowsForDay(sorted, day, s.settings.intervalMin)} target={recommendedMl(s.settings, dayStart(day))} nowH={day === today ? now.getHours() + now.getMinutes() / 60 : null} view={s.chartView} onView={setChartView} />
-              </>
-            ) : (
-              <>
-          <h2>Biberon et sein par jour</h2>
-          <PeriodChart days={pdays} view={s.chartView} onView={setChartView} />
-          <div className="muted" style={{ marginTop: 6 }}>Non bu : {waste.wasted} ml sur la période · {wasteAll} ml depuis le début</div>
-              </>
-            ),
-          },
+          chartCard('main', 'Biberon, sein et non bu'),
+          chartCard('bibChart', 'Biberon'),
+          chartCard('wasteChart', 'Lait non bu'),
+          chartCard('breast', 'Sein', (
+            bKeys.length ? (
+              <div className="row between breast-sum">
+                <span><b className="num">{fmtMin(bAvgMin)}</b><small className="muted">{range === 'jour' ? 'ce jour' : 'par jour'}</small></span>
+                <span><b className="num">{range === 'jour' ? bTotN : bAvgN.toFixed(1).replace('.', ',')}</b><small className="muted">{range === 'jour' ? 'tétées' : 'tétées / jour'}</small></span>
+                <span><b className="num">{bTotN ? fmtMin(bTotMin / bTotN) : '—'}</b><small className="muted">par tétée</small></span>
+                {range !== 'jour' && <span><b className="num">{fmtMin(bTotMin)}</b><small className="muted">au total</small></span>}
+              </div>
+            ) : null
+          )),
           {
             id: 'avg',
             half: true,
@@ -228,27 +251,6 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
           },
           ...(range !== 'jour'
             ? [
-                {
-                  id: 'breast',
-                  node: (
-                    <>
-          <h2>Sein · minutes par jour</h2>
-          {bKeys.length ? (
-            <>
-              <BarChart items={breastItems} height={140} unit="min" tone="breast" />
-              <div className="row between breast-sum">
-                <span><b className="num">{fmtDuration(bAvgMin)}</b><small className="muted">par jour</small></span>
-                <span><b className="num">{bAvgN.toFixed(1).replace('.', ',')}</b><small className="muted">tétées / jour</small></span>
-                <span><b className="num">{bTotN ? fmtDuration(bTotMin / bTotN) : '—'}</b><small className="muted">par tétée</small></span>
-                <span><b className="num">{fmtDuration(bTotMin)}</b><small className="muted">au total</small></span>
-              </div>
-            </>
-          ) : (
-            <div className="muted">Aucune tétée sur la période</div>
-          )}
-                    </>
-                  ),
-                },
                 {
                   id: 'profile',
                   node: (

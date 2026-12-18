@@ -27,6 +27,7 @@ export interface State {
   dockOpen: boolean // bandeau biberon déplié ou replié — propre à ce téléphone
   homeOrder: string[] // ordre des cartes de l'accueil — propre à ce téléphone
   theme: 'auto' | 'light' | 'dark' // propre à ce téléphone
+  statsViews: Record<string, ChartView> // vue de chaque graphe de l'onglet Stats — propre à ce téléphone
   chartView: ChartView // vue du graphe « Consommation du jour » — propre à ce téléphone
   sync: SyncState
 }
@@ -56,6 +57,7 @@ const load = (): State => {
     homeOrder: [],
     theme: 'auto',
     chartView: 'frise',
+    statsViews: {},
     sync: { status: 'idle', lastAt: null, error: null },
   }
   try {
@@ -165,6 +167,7 @@ export const setHomeOrder = (order: string[]) => set({ homeOrder: order })
 
 /** Bascule clair / sombre à partir du thème réellement affiché. */
 export const setChartView = (v: ChartView) => set({ chartView: v })
+export const setStatsView = (id: string, v: ChartView) => set({ statsViews: { ...getState().statsViews, [id]: v } })
 export type ChartView = 'cols' | 'frise' | 'axe'
 
 export const toggleTheme = () => {
