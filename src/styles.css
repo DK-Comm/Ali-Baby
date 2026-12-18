@@ -553,3 +553,9 @@ button.nx-alarm { width: 100%; background: none; border-left: 0; border-right: 0
 .tot-grid .w b { color: #e0483e; }
 .tot-grid .s b { color: #8a55cc; }
 .tot-sub { text-align: center; font-size: 13px; margin-top: 6px; }
+/* Totaux : 3 colonnes égales, chiffre + unité sur une ligne, libellés alignés */
+.tot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 6px; }
+.tot-grid span { align-items: center; justify-content: flex-end; min-width: 0; }
+.tot-grid b { white-space: nowrap; font-size: clamp(17px, 5.6vw, 24px); line-height: 1.15; }
+.tot-grid b small { font-size: 0.55em; margin-left: 1px; }
+.tot-grid > span > small { margin-top: 2px; }

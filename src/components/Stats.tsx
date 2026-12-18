@@ -218,7 +218,7 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
             node: (
               <>
           <h2>Totaux {totLabel}</h2>
-          <div className="row between tot-grid">
+          <div className="tot-grid">
             <span><b className="num">{mlParts(tBu)[0]} <small>{mlParts(tBu)[1]}</small></b><small className="muted">bu</small></span>
             <span className="w"><b className="num">{mlParts(tWaste)[0]} <small>{mlParts(tWaste)[1]}</small></b><small className="muted">non bu</small></span>
             <span className="s"><b className="num">{fmtMin(bTotMin)}</b><small className="muted">sein</small></span>
