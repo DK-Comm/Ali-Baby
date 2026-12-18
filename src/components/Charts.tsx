@@ -384,3 +384,194 @@ export function BarChart({ items, height = 170, unit = 'ml', tone }: { items: Ba
     </div>
   )
 }
+
+/* ------------------------------------------------------------------ */
+/* Période (semaine, mois, tout) : biberon + sein fusionnés, 3 vues.   */
+/* ------------------------------------------------------------------ */
+
+export interface PDay {
+  key: string
+  label: string // libellé court de l'axe
+  long: string // date pour l'infobulle
+  ml: number // bu
+  waste: number // non bu
+  reco: number | null
+  count: number
+  bMin: number // minutes de sein
+  bN: number // tétées
+  ev: { h: number; ml: number; bMin: number }[] // prises du jour (heure décimale)
+  today: boolean
+}
+
+const minTxt = (m: number) => {
+  const r = Math.round(m)
+  return r < 60 ? `${r} min` : `${Math.floor(r / 60)} h ${String(r % 60).padStart(2, '0')}`
+}
+const dayTip = (d: PDay) =>
+  `${d.long} · ${d.ml + d.waste} prép. · ${d.waste} non bu · ${d.ml} ml bu${d.reco ? ` / dose ${d.reco}` : ''}${d.bN ? ` · sein ${minTxt(d.bMin)} (${d.bN})` : ''}`
+
+export function PeriodChart({ days, view, onView }: { days: PDay[]; view: ChartView; onView: (v: ChartView) => void }) {
+  const hasSein = days.some((d) => d.bMin > 0)
+  const hasWaste = days.some((d) => d.waste > 0)
+  const empty = !days.some((d) => d.ml > 0 || d.bMin > 0)
+  return (
+    <div className="chart">
+      <div className="chart-sum">
+        <span className="legend">
+          {hasWaste && (<><i className="lg-waste" /> non bu </>)}
+          <i className="lg-bib" /> bu
+          {hasSein && (<><i className="lg-sein" /> sein</>)}
+        </span>
+      </div>
+      <div className="seg chart-views" role="tablist" aria-label="Vue du graphe">
+        {VIEWS.map((v) => (
+          <button key={v.id} role="tab" aria-selected={view === v.id} className={view === v.id ? 'on' : ''} onClick={() => onView(v.id)}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+      {empty ? (
+        <div className="muted chart-empty">Aucune donnée sur la période</div>
+      ) : view === 'cols' ? (
+        <PCols days={days} />
+      ) : view === 'axe' ? (
+        <PHours days={days} />
+      ) : (
+        <PFrise days={days} />
+      )}
+    </div>
+  )
+}
+
+/** Colonnes : une colonne par jour (bu + non bu empilé), barre mauve du sein à droite, échelle de droite en minutes. */
+function PCols({ days }: { days: PDay[] }) {
+  const H = 190, top = 14, base = H - 24, PRR = 30
+  const { ref, tip, show, hide, toVb } = useTip()
+  const [hot, setHot] = useState<number | null>(null)
+  const max = niceMax(Math.max(...days.map((d) => Math.max(d.ml + d.waste, d.reco ?? 0)), 0) * 1.05)
+  const bmax = niceMax(Math.max(...days.map((d) => d.bMin), 0) * 1.05)
+  const hasSein = days.some((d) => d.bMin > 0)
+  const n = Math.max(days.length, 1)
+  const slot = (W - PL - PRR) / n
+  const bw = Math.max(1.5, Math.min(22, slot * (hasSein ? 0.55 : 0.8)))
+  const sw = Math.max(1, Math.min(10, slot * 0.28))
+  const y = (v: number) => base - (v / max) * (base - top)
+  const yb = (v: number) => base - (v / bmax) * (base - top)
+  const cx = (i: number) => PL + slot * (i + 0.5) - (hasSein ? sw / 2 + 0.5 : 0)
+  const every = Math.ceil(n / 8)
+  let tgt = ''
+  days.forEach((d, i) => {
+    if (d.reco == null) return
+    tgt += `${days[i - 1]?.reco == null ? 'M' : 'L'}${PL + slot * i} ${y(d.reco)}H${PL + slot * (i + 1)}`
+  })
+  const onMove = (e: React.PointerEvent) => {
+    const i = Math.min(n - 1, Math.max(0, Math.floor((toVb(e.clientX) - PL) / slot)))
+    setHot(i)
+    show(PL + slot * (i + 0.5), Math.min(y(days[i].ml + days[i].waste), yb(days[i].bMin)), dayTip(days[i]))
+  }
+  return (
+    <div className="chart-box" ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img">
+        {ticksFor(max).map((t, k) => (
+          <g key={t}>
+            <line className="gridl" x1={PL} x2={W - PRR} y1={y(t)} y2={y(t)} />
+            <text className="axis" x={PL - 6} y={y(t) + 3.5} textAnchor="end">{Math.round(t)}</text>
+            {hasSein && <text className="axis sein-t" x={W - PRR + 4} y={y(t) + 3.5}>{Math.round(ticksFor(bmax)[k])}′</text>}
+          </g>
+        ))}
+        {days.map((d, i) => {
+          const op = hot != null && hot !== i ? 0.5 : undefined
+          const dim = d.today ? ' dim' : ''
+          return (
+            <g key={d.key} opacity={op}>
+              {d.waste > 0 && <rect className={`bar waste${dim}`} x={cx(i) - bw / 2} y={y(d.ml + d.waste)} width={bw} height={y(d.ml) - y(d.ml + d.waste) + 2} rx={2} />}
+              {d.ml > 0 && <rect className={`bar${dim}`} x={cx(i) - bw / 2} y={y(d.ml)} width={bw} height={base - y(d.ml)} rx={2} />}
+              {d.bMin > 0 && <rect className={`bar breast${dim}`} x={cx(i) + bw / 2 + 1} y={yb(d.bMin)} width={sw} height={base - yb(d.bMin)} rx={2} />}
+            </g>
+          )
+        })}
+        {tgt && <path className="target" d={tgt} fill="none" />}
+        {days.map((d, i) => (i % every === 0 ? <text key={d.key} className="axis" x={PL + slot * (i + 0.5)} y={H - 8} textAnchor="middle">{d.label}</text> : null))}
+        <rect x={PL} y={0} width={W - PL - PRR} height={base} fill="transparent" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => { hide(); setHot(null) }} />
+      </svg>
+      {tip && <div className="tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
+    </div>
+  )
+}
+
+/** Frise : une ligne par jour, barre bu + non bu, barre mauve du sein dessous, valeurs à droite. */
+const upToToday = (days: PDay[]) => {
+  const i = days.findIndex((d) => d.today)
+  return i < 0 ? days : days.slice(0, i + 1)
+}
+
+function PFrise({ days }: { days: PDay[] }) {
+  const rows = upToToday(days).reverse()
+  const RH = 26, PLL = 46, PRR = 92, top = 4
+  const H = top + rows.length * RH + 4
+  const { ref, tip, show, hide } = useTip()
+  const max = Math.max(...days.map((d) => d.ml + d.waste), 1)
+  const bmax = Math.max(...days.map((d) => d.bMin), 1)
+  const len = W - PLL - PRR
+  return (
+    <div className="chart-box" ref={ref} onPointerLeave={hide}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img">
+        {rows.map((d, i) => {
+          const y0 = top + i * RH
+          const wml = (d.ml / max) * len, ww = (d.waste / max) * len, wb = (d.bMin / bmax) * len
+          return (
+            <g key={d.key} opacity={d.today ? 0.75 : undefined} onPointerDown={() => show(PLL + len / 2, y0 + 2, dayTip(d))} onPointerMove={() => show(PLL + len / 2, y0 + 2, dayTip(d))}>
+              <rect x={0} y={y0} width={W} height={RH} fill="transparent" />
+              <text className="axis" x={PLL - 6} y={y0 + 13} textAnchor="end">{d.label}</text>
+              {d.ml > 0 && <rect className="bar" x={PLL} y={y0 + 3} width={Math.max(2, wml)} height={11} rx={3} />}
+              {d.waste > 0 && <rect className="bar waste" x={PLL + wml - 2} y={y0 + 3} width={ww + 2} height={11} rx={3} />}
+              {d.bMin > 0 && <rect className="bar breast" x={PLL} y={y0 + 16} width={Math.max(2, wb)} height={5} rx={2} />}
+              <text className="fr-v num" x={W - PRR + 6} y={y0 + 12}>{d.ml ? `${d.ml} ml` : '—'}</text>
+              {d.bMin > 0 && <text className="fr-v sein-t num" x={W - PRR + 6} y={y0 + 22}>{minTxt(d.bMin)}</text>}
+            </g>
+          )
+        })}
+      </svg>
+      {tip && <div className="tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
+    </div>
+  )
+}
+
+/** Heures : une ligne par jour sur 0-24 h, un point bleu par biberon (taille selon la quantité), un trait mauve par tétée. */
+function PHours({ days }: { days: PDay[] }) {
+  const rows = upToToday(days).reverse()
+  const RH = rows.length > 14 ? 16 : 24, PLL = 46, PRR = 8, top = 16
+  const H = top + rows.length * RH + 4
+  const { ref, tip, show, hide } = useTip()
+  const len = W - PLL - PRR
+  const x = (h: number) => PLL + (h / 24) * len
+  const maxMl = Math.max(...days.flatMap((d) => d.ev.map((e) => e.ml)), 1)
+  return (
+    <div className="chart-box" ref={ref} onPointerLeave={hide}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img">
+        {[0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => (
+          <g key={h}>
+            <line className="gridl" x1={x(h)} x2={x(h)} y1={top - 2} y2={H - 2} />
+            <text className="axis" x={x(h)} y={10} textAnchor="middle">{h}h</text>
+          </g>
+        ))}
+        {rows.map((d, i) => {
+          const yc = top + i * RH + RH / 2
+          return (
+            <g key={d.key} onPointerDown={() => show(PLL + len / 2, yc - RH / 2, dayTip(d))} onPointerMove={() => show(PLL + len / 2, yc - RH / 2, dayTip(d))}>
+              <rect x={0} y={yc - RH / 2} width={W} height={RH} fill="transparent" />
+              <text className="axis" x={PLL - 6} y={yc + 3.5} textAnchor="end">{d.label}</text>
+              {d.ev.map((e, k) =>
+                e.bMin > 0 ? (
+                  <rect key={`b${k}`} className="bar breast" x={x(e.h)} y={yc - 2} width={Math.max(2, x(Math.min(24, e.h + e.bMin / 60)) - x(e.h))} height={4} rx={2} />
+                ) : null,
+              )}
+              {d.ev.map((e, k) => (e.ml > 0 ? <circle key={`m${k}`} className="dot" cx={x(e.h)} cy={yc} r={1.8 + 3.4 * Math.sqrt(e.ml / maxMl)} /> : null))}
+            </g>
+          )
+        })}
+      </svg>
+      {tip && <div className="tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
+    </div>
+  )
+}

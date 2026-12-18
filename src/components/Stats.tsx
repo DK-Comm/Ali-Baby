@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addDays, breastSecs, dayKey, dayStart, dayTotals, Feed, fmtDuration, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
 import { State, setChartView, setStatsOrder } from '../store'
 import { SortableCards } from './SortableCards'
-import { BarChart, BarItem, DayChart } from './Charts'
+import { BarChart, BarItem, DayChart, PDay, PeriodChart } from './Charts'
 
 type Range = 'jour' | 'semaine' | 'mois' | 'tout'
 const RANGES: { id: Range; label: string }[] = [
@@ -18,10 +18,26 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
   const today = dayKey(now)
   const [day, setDay] = useState(today)
   const first = sorted.length ? dayKey(sorted[0].ts) : today
-  const span = range === 'semaine' ? 7 : range === 'mois' ? 30 : 0
-  let from = range === 'jour' ? day : range === 'tout' ? first : addDays(today, -(span - 1))
-  const to = range === 'jour' ? day : today
-  if (range === 'tout' && from > today) from = today
+  // Navigation : 0 = semaine (lundi → dimanche) ou mois civil en cours, 1 = le précédent, etc.
+  const [off, setOff] = useState(0)
+  const pick = (r: Range) => { setRange(r); setOff(0) }
+  const t0 = dayStart(today)
+  const wk0 = addDays(today, -((t0.getDay() + 6) % 7))
+  let from = today
+  let to = today
+  if (range === 'jour') from = to = day
+  else if (range === 'semaine') { from = addDays(wk0, -7 * off); to = addDays(from, 6) }
+  else if (range === 'mois') {
+    const m = new Date(t0.getFullYear(), t0.getMonth() - off, 1)
+    from = dayKey(m)
+    to = dayKey(new Date(m.getFullYear(), m.getMonth() + 1, 0))
+  } else from = first > today ? today : first
+  const canPrev = range !== 'tout' && from > first
+  const fmtD = (k: string, o: Intl.DateTimeFormatOptions) => dayStart(k).toLocaleDateString('fr-FR', o)
+  const navLabel = range === 'semaine'
+    ? `${fmtD(from, { day: 'numeric', ...(from.slice(5, 7) !== to.slice(5, 7) && { month: 'short' }) })} – ${fmtD(to, { day: 'numeric', month: 'short' })}`
+    : fmtD(from, { month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase())
+  const navSub = off === 0 ? (range === 'semaine' ? 'cette semaine' : 'ce mois-ci') : off === 1 ? (range === 'semaine' ? 'semaine dernière' : 'mois dernier') : range === 'semaine' ? `il y a ${off} semaines` : `il y a ${off} mois`
 
   const keys: string[] = []
   for (let k = from; k <= to; k = addDays(k, 1)) keys.push(k)
@@ -49,10 +65,21 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
 
   // Sein : minutes et nombre de tétées par jour.
   const breastDay = new Map<string, { min: number; n: number }>()
-  for (const f of sorted) {
-    // Un chrono resté lancé (oubli) ne compte que pour une heure au plus.
+  // Un chrono resté lancé (oubli) ne compte que pour une heure au plus.
+  const bSec = (f: Feed) => {
     const b = breastSecs(f, f.breastStart ? new Date(Math.min(now.getTime(), new Date(f.breastStart).getTime() + 3600000)) : now)
-    const sec = b.L + b.R || (f.breastMin ?? 0) * 60
+    return b.L + b.R || (f.breastMin ?? 0) * 60
+  }
+  const evDay = new Map<string, PDay['ev']>()
+  for (const f of sorted) {
+    const k0 = dayKey(f.ts)
+    if (k0 >= from && k0 <= to) {
+      const d = new Date(f.ts)
+      const list = evDay.get(k0) ?? []
+      list.push({ h: d.getHours() + d.getMinutes() / 60, ml: f.bottleMl, bMin: bSec(f) / 60 })
+      evDay.set(k0, list)
+    }
+    const sec = bSec(f)
     if (sec <= 0) continue
     const k = dayKey(f.ts)
     const e = breastDay.get(k) ?? { min: 0, n: 0 }
@@ -70,6 +97,23 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
       value: Math.round(e?.min ?? 0),
       dim: k === today,
       tip: e ? `${long} · ${Math.round(e.min)} min de sein · ${e.n} tétée${e.n > 1 ? 's' : ''}` : `${long} · pas de tétée`,
+    }
+  })
+  const pdays: PDay[] = items.map((it) => {
+    const d = dayStart(it.key)
+    const e = breastDay.get(it.key)
+    return {
+      key: it.key,
+      label: it.label,
+      long: d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }),
+      ml: it.value,
+      waste: it.extra ?? 0,
+      reco: it.target ?? null,
+      count: totals.get(it.key)?.count ?? 0,
+      bMin: e?.min ?? 0,
+      bN: e?.n ?? 0,
+      ev: evDay.get(it.key) ?? [],
+      today: it.key === today,
     }
   })
   const bKeys = keys.filter((k) => breastDay.has(k))
@@ -117,9 +161,19 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
       <div className="topbar"><h1>Statistiques</h1></div>
       <div className="seg" role="tablist">
         {RANGES.map((r) => (
-          <button key={r.id} role="tab" aria-selected={range === r.id} className={range === r.id ? 'on' : ''} onClick={() => setRange(r.id)}>{r.label}</button>
+          <button key={r.id} role="tab" aria-selected={range === r.id} className={range === r.id ? 'on' : ''} onClick={() => pick(r.id)}>{r.label}</button>
         ))}
       </div>
+      {(range === 'semaine' || range === 'mois') && (
+        <div className="daynav period-nav">
+          <button className="step" aria-label={range === 'semaine' ? 'Semaine précédente' : 'Mois précédent'} disabled={!canPrev} onClick={() => setOff(off + 1)}>‹</button>
+          <button className="daynav-mid" onClick={() => setOff(0)} aria-label="Revenir à la période en cours">
+            <b>{navLabel}</b>
+            <span>{navSub}</span>
+          </button>
+          <button className="step" aria-label={range === 'semaine' ? 'Semaine suivante' : 'Mois suivant'} disabled={off === 0} onClick={() => setOff(off - 1)}>›</button>
+        </div>
+      )}
 
       <SortableCards
         order={s.statsOrder.length && !s.statsOrder.includes('breast') ? s.statsOrder.flatMap((id) => (id === 'main' ? ['main', 'breast'] : [id])) : s.statsOrder}
@@ -138,9 +192,8 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
               </>
             ) : (
               <>
-          <h2>Consommation par jour</h2>
-          <BarChart items={items} />
-          <div className="legend"><span><i className="red" />non bu</span><span><i />bu</span><span><i className="dash" />dose recommandée</span></div>
+          <h2>Biberon et sein par jour</h2>
+          <PeriodChart days={pdays} view={s.chartView} onView={setChartView} />
           <div className="muted" style={{ marginTop: 6 }}>Non bu : {waste.wasted} ml sur la période · {wasteAll} ml depuis le début</div>
               </>
             ),
