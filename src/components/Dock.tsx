@@ -179,7 +179,7 @@ function Head({ no, feed, pill, onTime, onClose }: { no?: number; feed: Feed; pi
   )
 }
 
-/** Section Biberons : onglets (biberon, compléments), biberon à curseurs et lecture préparé / reste / bu. */
+/** Section Biberons : onglets (biberon, compléments), biberon à curseurs et lecture préparé / non bu / bu. */
 function Bottles({
   bottles,
   sel,
@@ -228,7 +228,7 @@ function Bottles({
           <div className="side">
             <div className="sp-kv"><span>Préparé</span><b className="num">{cur.preparedMl} ml</b></div>
             <Warm ml={cur.preparedMl} />
-            <div className="sp-kv"><span>Reste non bu</span><b className="num">{rest} ml</b></div>
+            <div className="sp-kv"><span>Non bu</span><b className="num">{rest} ml</b></div>
             <div className="sp-kv hl"><span>Bu</span><b className="num">{cur.preparedMl - rest} ml</b></div>
             <div className="muted" style={{ fontSize: 12.5 }}>Moitié gauche du biberon : préparé · droite : reste</div>
             {(onRemove || rest > 0) && (

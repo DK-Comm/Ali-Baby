@@ -31,21 +31,21 @@ function SessionCard({ r, onEdit }: { r: Row; onEdit: (f: Feed) => void }) {
 
       {bottles.length > 0 && (
         <div className="s-sec num">
-          <div className="s-row head"><span /><span>Préparé</span><span>Bu</span><span>Reste</span></div>
+          <div className="s-row head"><span /><span>Préparé</span><span>Non bu</span><span>Bu</span></div>
           {bottles.map((b, i) => (
             <div key={i} className={`s-row${multi ? '' : ' hl'}`}>
               <span className="s-name">{i === 0 ? 'Biberon' : `Complément ${i}`}</span>
               <span>{b.preparedMl} ml</span>
-              <span><b>{b.drunkMl == null ? 'en cours' : `${b.drunkMl} ml`}</b></span>
               <span>{b.drunkMl == null ? '—' : `${b.preparedMl - b.drunkMl} ml`}</span>
+              <span><b>{b.drunkMl == null ? 'en cours' : `${b.drunkMl} ml`}</b></span>
             </div>
           ))}
           {multi && (
             <div className="s-row hl">
               <span className="s-name">Total</span>
               <span>{r.preparedMl} ml</span>
-              <span><b>{open ? 'en cours' : `${r.bottleMl} ml`}</b></span>
               <span>{open ? '—' : `${(r.preparedMl ?? 0) - r.bottleMl} ml`}</span>
+              <span><b>{open ? 'en cours' : `${r.bottleMl} ml`}</b></span>
             </div>
           )}
         </div>

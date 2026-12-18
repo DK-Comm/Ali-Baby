@@ -11,14 +11,14 @@ export interface Table {
 }
 
 export const JOURNAL_HEADERS = [
-  'Date', 'N° session', 'Biberon', 'Laps (min)', 'Heure', 'Sein gauche (min)', 'Sein droit (min)', 'Sein total (min)', 'Qté préparée (ml)', 'Qté bue (ml)',
-  'Reste non bu (ml)', 'Non bu cumulé (ml)', 'Total bu session (ml)', 'Qté lait cumulée (ml)', 'Prochain biberon',
+  'Date', 'N° session', 'Biberon', 'Laps (min)', 'Heure', 'Sein gauche (min)', 'Sein droit (min)', 'Sein total (min)', 'Qté préparée (ml)', 'Non bu (ml)',
+  'Qté bue (ml)', 'Non bu cumulé (ml)', 'Total bu session (ml)', 'Qté lait cumulée (ml)', 'Prochain biberon',
   'Selle', 'Urine', 'Vit. D', 'Nombril', 'Température (°C)', 'Observations', 'Saisi par',
 ]
 /** Colonnes booléennes (cases à cocher dans Google Sheets). */
 export const CHECK_COLUMNS = ['Selle', 'Urine', 'Vit. D', 'Nombril']
 
-export const SYNTH_HEADERS = ['Date', 'Sessions', 'Biberons', 'Total bu (ml)', 'Dose recommandée (ml)', '% de la dose', 'Non bu (ml)', 'Non bu cumulé (ml)', 'Sein total (min)']
+export const SYNTH_HEADERS = ['Date', 'Sessions', 'Biberons', 'Préparé (ml)', 'Non bu (ml)', 'Total bu (ml)', 'Dose recommandée (ml)', '% de la dose', 'Non bu cumulé (ml)', 'Sein total (min)']
 
 export const journalTable = (sorted: Feed[], settings: Settings): Table => {
   const rows: Cell[][] = []
@@ -41,8 +41,8 @@ export const journalTable = (sorted: Feed[], settings: Settings): Table => {
           first && r.breastMin ? min1(breastSecs(r, new Date(r.ts)).R) : '',
           first ? r.breastMin || '' : '',
           b ? b.preparedMl : '',
-          !b ? '' : b.drunkMl == null ? 'en cours' : b.drunkMl,
           b && b.drunkMl != null ? b.preparedMl - b.drunkMl : '',
+          !b ? '' : b.drunkMl == null ? 'en cours' : b.drunkMl,
           b && b.drunkMl != null ? wasted : '',
           first ? (isOpen(r) ? 'en cours' : r.bottleMl || '') : '',
           first ? r.cumulMl : '',
@@ -70,7 +70,7 @@ export const synthTable = (sorted: Feed[], settings: Settings): Table => {
     const w = wasteDay.get(d) ?? 0
     cumul += w
     const reco = recommendedMl(settings, new Date(`${d}T12:00:00`))
-    return [d, t.count, bottlesPerDay.get(d) ?? 0, t.ml, reco ?? '', reco ? Math.round((t.ml / reco) * 100) : '', w, cumul, t.breastMin || '']
+    return [d, t.count, bottlesPerDay.get(d) ?? 0, t.ml + w, w, t.ml, reco ?? '', reco ? Math.round((t.ml / reco) * 100) : '', cumul, t.breastMin || '']
   })
   return { headers: SYNTH_HEADERS, rows }
 }

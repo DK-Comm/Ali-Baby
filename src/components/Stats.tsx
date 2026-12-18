@@ -43,7 +43,7 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
       extra: wasteDay.get(k) ?? 0,
       target: reco,
       dim: k === today,
-      tip: `${long} · ${t?.ml ?? 0} ml bus${wasteDay.get(k) ? ` · ${wasteDay.get(k)} non bus` : ''}${reco ? ` / dose ${reco}` : ''} · ${t?.count ?? 0} bib.`,
+      tip: `${long} · ${(t?.ml ?? 0) + (wasteDay.get(k) ?? 0)} prép. · ${wasteDay.get(k) ?? 0} non bu · ${t?.ml ?? 0} ml bu${reco ? ` / dose ${reco}` : ''} · ${t?.count ?? 0} bib.`,
     }
   })
 
@@ -107,7 +107,7 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
               <>
           <h2>Consommation par jour</h2>
           <BarChart items={items} />
-          <div className="legend"><span><i />bu</span><span><i className="red" />non bu</span><span><i className="dash" />dose recommandée</span></div>
+          <div className="legend"><span><i className="red" />non bu</span><span><i />bu</span><span><i className="dash" />dose recommandée</span></div>
           <div className="muted" style={{ marginTop: 6 }}>Non bu : {waste.wasted} ml sur la période · {wasteAll} ml depuis le début</div>
               </>
             ),
