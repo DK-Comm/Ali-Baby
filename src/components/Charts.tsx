@@ -73,7 +73,7 @@ const itemsOf = (rows: Row[]): Item[] => {
     const v = open ? r.preparedMl ?? r.bottleMl : r.bottleMl
     const w = open ? 0 : Math.max(0, (r.preparedMl ?? r.bottleMl) - r.bottleMl)
     const laps = r.lapsMin != null ? ` · laps ${fmtLaps(r.lapsMin)}` : ''
-    if (v > 0 || (open && !r.breastMin)) out.push({ r, kind: 'bib', v, w, open, h, tip: `${hhmm(r.ts)} · ${open ? `${v} ml prép.` : `${v + w} prép. · ${w} non bu · ${v} ml bu`}${laps}` })
+    if (v > 0 || w > 0 || (open && !r.breastMin)) out.push({ r, kind: 'bib', v, w, open, h, tip: `${hhmm(r.ts)} · ${open ? `${v} ml prép.` : `${v + w} prép. · ${w} non bu · ${v} ml bu`}${laps}` })
     if (r.breastMin > 0) {
       const sec = (r.breastL ?? r.breastMin * 60) + (r.breastR ?? 0)
       out.push({ r, kind: 'sein', v: r.breastMin, w: 0, open, h, tip: `${hhmm(r.ts)} · sein ${fmtDur(sec)}${laps}` })

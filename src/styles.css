@@ -545,3 +545,11 @@ button.nx-alarm { width: 100%; background: none; border-left: 0; border-right: 0
 .chart .dot.waste { fill: #e0483e; }
 .chart .waste-t { fill: #e0483e; }
 .chart .fr-v.sein-t { fill: #8a55cc; }
+
+.tot-grid { gap: 8px; text-align: center; margin-top: 4px; }
+.tot-grid span { flex: 1; display: flex; flex-direction: column; }
+.tot-grid b { font-size: 24px; }
+.tot-grid b small { font-size: 13px; font-weight: 600; }
+.tot-grid .w b { color: #e0483e; }
+.tot-grid .s b { color: #8a55cc; }
+.tot-sub { text-align: center; font-size: 13px; margin-top: 6px; }

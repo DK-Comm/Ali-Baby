@@ -109,6 +109,11 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
   const bBase = bFull.length ? bFull : bKeys
   const bTotMin = bKeys.reduce((a, k) => a + breastDay.get(k)!.min, 0)
   const bTotN = bKeys.reduce((a, k) => a + breastDay.get(k)!.n, 0)
+  // Totaux de la période affichée (jour, semaine, mois ou tout).
+  const tBu = pdays.reduce((a, d) => a + d.ml, 0)
+  const tWaste = pdays.reduce((a, d) => a + d.waste, 0)
+  const tCount = pdays.reduce((a, d) => a + d.ev.filter((e) => e.ml > 0 || e.w > 0).length, 0)
+  const totLabel = range === 'jour' ? 'de la journée' : range === 'semaine' ? 'de la semaine' : range === 'mois' ? 'du mois' : 'depuis le début'
   const bAvgMin = bBase.length ? bBase.reduce((a, k) => a + breastDay.get(k)!.min, 0) / bBase.length : 0
   const bAvgN = bBase.length ? bBase.reduce((a, k) => a + breastDay.get(k)!.n, 0) / bBase.length : 0
 
@@ -144,11 +149,11 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
   const pred = predictNext(sorted, s.settings, now)
   const name = s.settings.babyName || 'Bébé'
 
-  const CHARTS = ['main', 'bibChart', 'wasteChart', 'breast']
+  const CHARTS = ['totals', 'main', 'bibChart', 'wasteChart', 'breast']
   const withCharts = (o: string[]) => {
     if (!o.length) return o
     const rest = o.filter((id) => !CHARTS.includes(id))
-    const at = Math.max(0, o.indexOf('main'))
+    const at = Math.max(0, o.indexOf(o.includes('totals') ? 'totals' : 'main'))
     // Les 4 graphes déjà rangés par l'utilisateur gardent leur ordre ; sinon ordre par défaut.
     const charts = CHARTS.every((id) => o.includes(id)) ? o.filter((id) => CHARTS.includes(id)) : CHARTS
     return [...rest.slice(0, at), ...charts, ...rest.slice(at)]
@@ -208,6 +213,22 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
         order={withCharts(s.statsOrder)}
         onOrder={setStatsOrder}
         cards={[
+          {
+            id: 'totals',
+            node: (
+              <>
+          <h2>Totaux {totLabel}</h2>
+          <div className="row between tot-grid">
+            <span><b className="num">{tBu} <small>ml</small></b><small className="muted">bu</small></span>
+            <span className="w"><b className="num">{tWaste} <small>ml</small></b><small className="muted">non bu</small></span>
+            <span className="s"><b className="num">{fmtMin(bTotMin)}</b><small className="muted">sein</small></span>
+          </div>
+          <div className="muted tot-sub">
+            {tBu + tWaste} ml préparés · {tCount} biberon{tCount > 1 ? 's' : ''} · {bTotN} tétée{bTotN > 1 ? 's' : ''}
+          </div>
+              </>
+            ),
+          },
           chartCard('main', 'Biberon, sein et non bu'),
           chartCard('bibChart', 'Biberon'),
           chartCard('wasteChart', 'Lait non bu'),
