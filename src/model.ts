@@ -288,13 +288,22 @@ export const fmtClock = (sec: number): string =>
 export const fmtDur = (sec: number): string => {
   const s = Math.max(0, Math.round(sec))
   const ms = `${String(s % 60).padStart(2, '0')}"`
-  return s >= 3600 ? `${Math.floor(s / 3600)}h${String(Math.floor(s / 60) % 60).padStart(2, '0')}'${ms}` : `${Math.floor(s / 60)}'${ms}`
+  return s >= 3600 ? `${Math.floor(s / 3600)}ʰ${String(Math.floor(s / 60) % 60).padStart(2, '0')}'${ms}` : `${Math.floor(s / 60)}'${ms}`
 }
 
-/** Durée en minutes : 26' ou, à partir d'une heure, 1h05'. */
+/** Volume : 590 ml, ou en litres à partir de 1000 ml (1,25 L). Renvoie [nombre, unité]. */
+export const mlParts = (ml: number): [string, string] => {
+  const v = Math.round(ml)
+  if (Math.abs(v) < 1000) return [String(v), 'ml']
+  const l = (v / 1000).toFixed(2).replace(/\.?0+$/, '').replace('.', ',')
+  return [l, 'L']
+}
+export const fmtMl = (ml: number): string => mlParts(ml).join(' ')
+
+/** Durée en minutes : 26' ou, à partir d'une heure, 1ʰ05'. */
 export const fmtMin = (min: number): string => {
   const m = Math.max(0, Math.round(min))
-  return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}'` : `${m}'`
+  return m >= 60 ? `${Math.floor(m / 60)}ʰ${String(m % 60).padStart(2, '0')}'` : `${m}'`
 }
 
 /** Recalcule les totaux de la session à partir de ses biberons. */

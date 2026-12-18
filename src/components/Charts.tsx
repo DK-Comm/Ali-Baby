@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { fmtDur, fmtMin, hhmm, isOpen, Row } from '../model'
+import { fmtDur, fmtMin, fmtMl, hhmm, isOpen, Row } from '../model'
 import type { ChartView } from '../store'
 
 const W = 340
@@ -110,7 +110,7 @@ export function DayChart({ rows, target, nowH, view, onView, only }: { rows: Row
           <b className="num waste-sum">{wasted} ml <span className="muted">non bus</span></b>
         ) : (
           <>
-            <b className="num">{total} ml</b>
+            <b className="num">{fmtMl(total)}</b>
             <span className="muted">{target != null ? ` / ${target} ml recommandés` : ' bus'}</span>
             {wasted > 0 && only !== 'bib' && <span className="waste-sum num"> · {wasted} ml non bus</span>}
           </>
@@ -532,7 +532,7 @@ function PCols({ sers, mode, target }: { sers: Ser[]; mode: Mode; target: boolea
         {ticksFor(max).map((t, k) => (
           <g key={t}>
             <line className="gridl" x1={PLL} x2={W - PRR} y1={y(t)} y2={y(t)} />
-            <text className={`axis${mode.min ? ' sein-t' : ''}`} x={PLL - 6} y={y(t) + 3.5} textAnchor="end">{mode.min ? fmtMin(t) : Math.round(t)}</text>
+            <text className={`axis${mode.min ? ' sein-t' : ''}`} x={PLL - 6} y={y(t) + 3.5} textAnchor="end">{mode.min ? fmtMin(t) : t >= 1000 ? fmtMl(t) : Math.round(t)}</text>
             {hasSide && <text className="axis sein-t" x={W - PRR + 4} y={y(t) + 3.5}>{fmtMin(ticksFor(smax)[k])}</text>}
           </g>
         ))}

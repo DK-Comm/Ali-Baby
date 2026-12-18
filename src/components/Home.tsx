@@ -1,5 +1,5 @@
 import { AlarmWarning } from './AlarmCheck'
-import { bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
+import { bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, fmtMl, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
 import { saveSettings, setAlarmOpen, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
@@ -121,7 +121,7 @@ function Upcoming({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date }) {
       </div>
       <div className="up-foot">
         <span className="muted">{slots.length} biberons sur {hours} h</span>
-        <b className="num">≈ {total} ml à prévoir</b>
+        <b className="num">≈ {fmtMl(total)} à prévoir</b>
       </div>
     </>
   )
@@ -311,7 +311,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
               <div className="muted">
                 {Math.round((total / reco) * 100)} % de la dose · {rows.length} biberon{rows.length > 1 ? 's' : ''}
               </div>
-              <div className="muted">Non bu : {wasteToday} ml · cumul {wasteAll} ml</div>
+              <div className="muted">Non bu : {wasteToday} ml · cumul {fmtMl(wasteAll)}</div>
             </>
           ) : (
             <button className="btn ghost" style={{ padding: '8px 0', textAlign: 'left' }} onClick={goSettings}>
@@ -352,7 +352,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
         <>
           <h2>Lait non bu</h2>
           <div className="big num">{wasteToday} <small>ml</small></div>
-          <div className="muted">aujourd’hui · cumul {wasteAll} ml</div>
+          <div className="muted">aujourd’hui · cumul {fmtMl(wasteAll)}</div>
         </>
       ),
     },

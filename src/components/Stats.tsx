@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addDays, breastSecs, dayKey, dayStart, dayTotals, Feed, fmtDuration, fmtMin, isOpen, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
+import { addDays, breastSecs, dayKey, dayStart, dayTotals, Feed, fmtDuration, fmtMin, fmtMl, isOpen, mlParts, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
 import { ChartView, State, setStatsOrder, setStatsView } from '../store'
 import { SortableCards } from './SortableCards'
 import { BarChart, BarItem, DayChart, Only, PDay, PeriodChart } from './Charts'
@@ -173,7 +173,7 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
           ) : (
             <PeriodChart days={pdays} view={view} onView={onView} only={only} />
           )}
-          {id === 'wasteChart' && range !== 'jour' && <div className="muted" style={{ marginTop: 6 }}>Non bu : {waste.wasted} ml sur la période · {wasteAll} ml depuis le début</div>}
+          {id === 'wasteChart' && range !== 'jour' && <div className="muted" style={{ marginTop: 6 }}>Non bu : {fmtMl(waste.wasted)} sur la période · {fmtMl(wasteAll)} depuis le début</div>}
           {foot}
         </>
       ),
@@ -219,12 +219,12 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
               <>
           <h2>Totaux {totLabel}</h2>
           <div className="row between tot-grid">
-            <span><b className="num">{tBu} <small>ml</small></b><small className="muted">bu</small></span>
-            <span className="w"><b className="num">{tWaste} <small>ml</small></b><small className="muted">non bu</small></span>
+            <span><b className="num">{mlParts(tBu)[0]} <small>{mlParts(tBu)[1]}</small></b><small className="muted">bu</small></span>
+            <span className="w"><b className="num">{mlParts(tWaste)[0]} <small>{mlParts(tWaste)[1]}</small></b><small className="muted">non bu</small></span>
             <span className="s"><b className="num">{fmtMin(bTotMin)}</b><small className="muted">sein</small></span>
           </div>
           <div className="muted tot-sub">
-            {tBu + tWaste} ml préparés · {tCount} biberon{tCount > 1 ? 's' : ''} · {bTotN} tétée{bTotN > 1 ? 's' : ''}
+            {fmtMl(tBu + tWaste)} préparés · {tCount} biberon{tCount > 1 ? 's' : ''} · {bTotN} tétée{bTotN > 1 ? 's' : ''}
           </div>
               </>
             ),
@@ -262,10 +262,10 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
             node: (
               <>
           <h2>Lait non bu</h2>
-          <div className="big num">{waste.wasted} <small>ml</small></div>
+          <div className="big num">{mlParts(waste.wasted)[0]} <small>{mlParts(waste.wasted)[1]}</small></div>
           <div className="muted">
             {waste.tracked ? `${Math.round((waste.wasted / waste.prepared) * 100)} % du préparé sur la période` : 'Aucun biberon terminé sur la période'}
-            <br />Cumul depuis le début : <b style={{ color: 'var(--text)' }}>{wasteAll} ml</b>
+            <br />Cumul depuis le début : <b style={{ color: 'var(--text)' }}>{fmtMl(wasteAll)}</b>
           </div>
               </>
             ),

@@ -196,3 +196,20 @@ describe('tour de garde', () => {
     expect(dutyNames([...feeds, f('2026-12-18T14:00:00.000Z', 'Papier')], 'David', new Date('2026-12-18T16:00:00Z'))).toEqual(['David', 'Karine'])
   })
 })
+
+describe('formats', () => {
+  it('durées : minutes, puis heures en exposant', async () => {
+    const { fmtMin, fmtDur } = await import('./model')
+    expect(fmtMin(26)).toBe("26'")
+    expect(fmtMin(65)).toBe("1ʰ05'")
+    expect(fmtDur(750)).toBe(`12'30"`)
+    expect(fmtDur(3930)).toBe(`1ʰ05'30"`)
+  })
+  it('volumes : ml, puis litres à partir de 1000 ml', async () => {
+    const { fmtMl } = await import('./model')
+    expect(fmtMl(590)).toBe('590 ml')
+    expect(fmtMl(1000)).toBe('1 L')
+    expect(fmtMl(1250)).toBe('1,25 L')
+    expect(fmtMl(8908)).toBe('8,91 L')
+  })
+})
