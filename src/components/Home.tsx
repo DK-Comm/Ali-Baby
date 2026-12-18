@@ -260,6 +260,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
               <span className="muted">
                 {alarmAt ? (alarmAt > now ? (s.alarmSound ? 'alarme sonore' : 'vibreur seul') : 'alarme passée') : slots.length ? 'aucune : biberons attribués à l’autre parent' : 'alarme après le premier biberon'}
               </span>
+              {alarmAt && alarmAt > now && <small className="nx-left num">dans {fmtDuration(Math.round((alarmAt.getTime() - now.getTime()) / 60000))}</small>}
               {otherFirst && slots[0] && <small className="muted nx-who">{who[0]} donne celui de {hhmm(slots[0])}</small>}
             </span>
             <svg className="nx-chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>

@@ -531,3 +531,4 @@ button.nx-alarm { width: 100%; background: none; border-left: 0; border-right: 0
 .nx-alarm > span { flex: 1; }
 .nx-chev { flex: none; align-self: center; color: var(--text-2); transition: transform 0.2s; }
 .nx-alarm[aria-expanded="false"] .nx-chev { transform: rotate(-90deg); }
+.nx-left { display: block; font-size: 13px; font-weight: 600; color: var(--accent); }
