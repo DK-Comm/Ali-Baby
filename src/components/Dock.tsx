@@ -113,7 +113,6 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
     <div className={`dock col${live ? ' on' : ''}${open ? '' : ' closed'}`}>
       <button className="dock-tab" aria-expanded={open} aria-label={open ? `Replier le bandeau ${name}` : `Ouvrir le bandeau ${name}`} {...grab}>
         <span aria-hidden="true">{icon}</span>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={open ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} /></svg>
       </button>
       {open ? (
         <>

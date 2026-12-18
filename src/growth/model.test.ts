@@ -20,9 +20,9 @@ describe('silo poids', () => {
     expect(METRICS[0].fmt(3520)).toBe('3,520 kg')
     expect(METRICS[0].fmtDelta(230)).toBe('230 g')
   })
-  it('crans : 5 g, 0,5 cm, 0,1 cm, bornés', () => {
+  it('crans : 5 g, 1 mm, 1 mm, bornés', () => {
     expect(snap(METRICS[0], 3456)).toBe(3455)
-    expect(snap(METRICS[1], 50.3)).toBe(50.5)
+    expect(snap(METRICS[1], 50.34)).toBe(50.3)
     expect(snap(METRICS[2], 35.04)).toBe(35)
     expect(snap(METRICS[0], 5)).toBe(1000)
   })
