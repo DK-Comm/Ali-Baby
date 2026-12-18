@@ -234,38 +234,39 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
       node: (
         <>
           <h2>Prochain biberon</h2>
+          <AlarmWarning onFix={goSettings} />
           {nextAt ? (
-            <>
-              <div className="big num">{hhmm(nextAt)}</div>
-              <div className={`muted${diffMin < 0 ? ' late' : ''}`}>
-                {diffMin >= 0 ? `dans ${fmtDuration(diffMin)}` : `en retard de ${fmtDuration(-diffMin)}`}
+            <div className="nx-top">
+              <div>
+                <div className="big num">{hhmm(nextAt)}</div>
+                <div className={`muted${diffMin < 0 ? ' late' : ''}`}>
+                  {diffMin >= 0 ? `dans ${fmtDuration(diffMin)}` : `en retard de ${fmtDuration(-diffMin)}`}
+                </div>
               </div>
-            </>
+              {pred.prepareMl > 0 && (
+                <div className="nx-prep">
+                  <small className="muted">à préparer</small>
+                  <b className="num">{pred.prepareMl} ml</b>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="muted">Après le premier biberon enregistré</div>
           )}
+          <div className="nx-alarm">
+            <Bell off={!s.alarmSound} />
+            <span>
+              <b className="num">{alarmAt ? hhmm(alarmAt) : '—'}</b>{' '}
+              <span className="muted">
+                {alarmAt ? (alarmAt > now ? (s.alarmSound ? 'alarme sonore' : 'vibreur seul') : 'alarme passée') : slots.length ? 'aucune : biberons attribués à l’autre parent' : 'alarme après le premier biberon'}
+              </span>
+              {otherFirst && slots[0] && <small className="muted nx-who">{who[0]} donne celui de {hhmm(slots[0])}</small>}
+            </span>
+          </div>
           <SoundControl on={s.alarmSound} volume={s.alarmVolume} />
-          {pred.prepareMl > 0 && (
-            <div className="muted" style={{ marginTop: 8 }}>
-              À préparer : <b style={{ color: 'var(--text)' }}>{pred.prepareMl} ml</b>
-            </div>
-          )}
-        </>
-      ),
-    },
-    {
-      id: 'reminders',
-      title: 'Alarme et rappels',
-      node: (
-        <>
-          <h2>Alarme et rappels</h2>
-          <AlarmWarning onFix={goSettings} />
-          <div className="big num">{alarmAt ? hhmm(alarmAt) : '—'}</div>
-          <div className="muted">{alarmAt ? (alarmAt > now ? (s.alarmSound ? 'alarme sonore' : 'vibreur seul') : 'alarme passée') : slots.length ? 'aucune : biberons attribués à l’autre parent' : 'après le premier biberon'}</div>
-          {otherFirst && slots[0] && <div className="muted" style={{ fontSize: 13 }}>{who[0]} donne celui de {hhmm(slots[0])}</div>}
           <div className="row between prep">
             <button className="step sm" aria-label="Préparation : 5 minutes de moins" disabled={s.prepMin <= 0} onClick={() => setPrepMin(s.prepMin - 5)}>−</button>
-            <span className="prep-v"><b className="num">{s.prepMin} min</b><small>préparation</small></span>
+            <span className="prep-v"><b className="num">{s.prepMin} min</b><small>préparation (alarme avant le biberon)</small></span>
             <button className="step sm" aria-label="Préparation : 5 minutes de plus" disabled={s.prepMin >= 60} onClick={() => setPrepMin(s.prepMin + 5)}>+</button>
           </div>
           <button className="lead" onClick={goSettings} aria-label="Modifier les rappels">
@@ -400,7 +401,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
 
       <SortableCards
         cards={cards.filter((c) => !s.homeHidden.includes(c.id))}
-        order={s.homeOrder.length ? s.homeOrder : ['next', 'reminders', 'upcoming', 'today', 'chart', 'list']}
+        order={s.homeOrder.length ? s.homeOrder : ['next', 'upcoming', 'today', 'chart', 'list']}
         onOrder={setHomeOrder}
         editing={editing}
         onRemove={(id) => setHomeHidden([...s.homeHidden, id])}
