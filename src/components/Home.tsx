@@ -2,7 +2,7 @@ import { AlarmWarning } from './AlarmCheck'
 import { bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
-import { saveSettings, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
+import { saveSettings, setAlarmOpen, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
 
@@ -253,7 +253,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           ) : (
             <div className="muted">Après le premier biberon enregistré</div>
           )}
-          <div className="nx-alarm">
+          <button className="nx-alarm" aria-expanded={s.alarmOpen} onClick={() => setAlarmOpen(!s.alarmOpen)}>
             <Bell off={!s.alarmSound} />
             <span>
               <b className="num">{alarmAt ? hhmm(alarmAt) : '—'}</b>{' '}
@@ -262,7 +262,9 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
               </span>
               {otherFirst && slots[0] && <small className="muted nx-who">{who[0]} donne celui de {hhmm(slots[0])}</small>}
             </span>
-          </div>
+            <svg className="nx-chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          {s.alarmOpen && (<>
           <SoundControl on={s.alarmSound} volume={s.alarmVolume} />
           <div className="row between prep">
             <button className="step sm" aria-label="Préparation : 5 minutes de moins" disabled={s.prepMin <= 0} onClick={() => setPrepMin(s.prepMin - 5)}>−</button>
@@ -276,6 +278,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
               {s.reminders.map((m) => <span key={m} className="tag yes">{m ? `−${m} min` : 'à l’heure'}</span>)}
             </span>
           </button>
+          </>)}
         </>
       ),
     },

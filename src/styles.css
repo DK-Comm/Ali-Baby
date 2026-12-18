@@ -526,3 +526,8 @@ a.btn { text-align: center; text-decoration: none; display: inline-block; }
 .nx-alarm { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text-2); }
 .nx-alarm b { font-size: 18px; color: var(--text); }
 .nx-who { display: block; font-size: 12.5px; }
+
+button.nx-alarm { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; padding: 10px 0 0; text-align: left; font: inherit; cursor: pointer; }
+.nx-alarm > span { flex: 1; }
+.nx-chev { flex: none; align-self: center; color: var(--text-2); transition: transform 0.2s; }
+.nx-alarm[aria-expanded="false"] .nx-chev { transform: rotate(-90deg); }

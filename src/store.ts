@@ -23,6 +23,7 @@ export interface State {
   homeHidden: string[] // cartes masquées sur l'accueil — propre à ce téléphone
   growthDockOpen: boolean // bandeau de saisie de l'onglet Poids
   statsOrder: string[] // ordre des cartes de l'onglet Stats — propre à ce téléphone
+  alarmOpen: boolean // réglages d'alarme dépliés dans la carte Prochain biberon — propre à ce téléphone
   dockOpen: boolean // bandeau biberon déplié ou replié — propre à ce téléphone
   homeOrder: string[] // ordre des cartes de l'accueil — propre à ce téléphone
   theme: 'auto' | 'light' | 'dark' // propre à ce téléphone
@@ -51,6 +52,7 @@ const load = (): State => {
     growthDockOpen: true,
     statsOrder: [],
     dockOpen: true,
+    alarmOpen: true,
     homeOrder: [],
     theme: 'auto',
     chartView: 'frise',
@@ -158,6 +160,7 @@ export const setHomeHidden = (ids: string[]) => set({ homeHidden: [...new Set(id
 export const setGrowthDockOpen = (open: boolean) => set({ growthDockOpen: open })
 export const setStatsOrder = (order: string[]) => set({ statsOrder: order })
 export const setDockOpen = (open: boolean) => set({ dockOpen: open })
+export const setAlarmOpen = (open: boolean) => set({ alarmOpen: open })
 export const setHomeOrder = (order: string[]) => set({ homeOrder: order })
 
 /** Bascule clair / sombre à partir du thème réellement affiché. */
