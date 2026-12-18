@@ -169,7 +169,7 @@ textarea.input { min-height: 78px; resize: vertical; }
 .chart .now { stroke: var(--text-2); stroke-width: 1; opacity: 0.5; }
 .tip { position: absolute; pointer-events: none; background: var(--text); color: var(--bg); padding: 6px 9px; border-radius: 9px; font-size: 12.5px; white-space: nowrap; transform: translate(-50%, -100%); z-index: 2; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); margin-top: 6px; }
-.legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 5px; }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 6px solid var(--accent); vertical-align: middle; margin-right: 5px; }
 .legend i.dash { border-top: 2px dashed var(--text-2); }
 
 .table-wrap { overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
@@ -516,3 +516,5 @@ a.btn { text-align: center; text-decoration: none; display: inline-block; }
 .chart .waste-t { fill: #e0483e; font-size: 10.5px; }
 .chart .lane { fill: #9b6bd6; opacity: 0.12; }
 .chart .lane-t { font-size: 9.5px; font-weight: 700; }
+.chart .waste-sum, .chart-sum .waste-sum { color: #e0483e; font-size: 13px; }
+.legend i.red { border-top: 6px solid #e0483e; }

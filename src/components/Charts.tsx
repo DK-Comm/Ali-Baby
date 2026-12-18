@@ -46,7 +46,10 @@ interface Item {
   tip: string
 }
 
-const fmtLaps = (m: number) => `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, '0')}`
+const fmtLaps = (min: number) => {
+  const m = Math.round(min)
+  return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`
+}
 
 const itemsOf = (rows: Row[]): Item[] => {
   const out: Item[] = []
@@ -82,11 +85,13 @@ export function DayChart({ rows, target, nowH, view, onView }: { rows: Row[]; ta
   const items = itemsOf(rows)
   const hasSein = items.some((i) => i.kind === 'sein')
   const hasWaste = items.some((i) => i.w > 0)
+  const wasted = items.reduce((a, i) => a + i.w, 0)
   return (
     <div className="chart">
       <div className="chart-sum">
         <b className="num">{total} ml</b>
-        <span className="muted">{target != null ? ` / ${target} ml recommandés` : ' aujourd’hui'}</span>
+        <span className="muted">{target != null ? ` / ${target} ml recommandés` : ' bus'}</span>
+        {wasted > 0 && <span className="waste-sum num"> · {wasted} ml non bus</span>}
         <span className="legend">
           <i className="lg-bib" /> biberon
           {hasSein && (
@@ -297,6 +302,7 @@ export interface BarItem {
   key: string
   label: string
   value: number
+  extra?: number // lait non bu, empilé en rouge au-dessus de la barre
   target?: number | null
   dim?: boolean
   tip: string
@@ -308,7 +314,7 @@ export function BarChart({ items, height = 170, unit = 'ml' }: { items: BarItem[
   const base = height - 25
   const { ref, tip, show, hide, toVb } = useTip()
   const [hot, setHot] = useState<number | null>(null)
-  const max = niceMax(Math.max(...items.map((i) => Math.max(i.value, i.target ?? 0)), 0) * 1.05)
+  const max = niceMax(Math.max(...items.map((i) => Math.max(i.value + (i.extra ?? 0), i.target ?? 0)), 0) * 1.05)
   const n = Math.max(items.length, 1)
   const slot = (W - PL - PR) / n
   const bw = Math.max(1.5, Math.min(30, slot - 2))
@@ -332,7 +338,7 @@ export function BarChart({ items, height = 170, unit = 'ml' }: { items: BarItem[
     if (!items.length) return
     const i = Math.min(n - 1, Math.max(0, Math.floor((toVb(e.clientX) - PL) / slot)))
     setHot(i)
-    show(cx(i), y(items[i].value), items[i].tip)
+    show(cx(i), y(items[i].value + (items[i].extra ?? 0)), items[i].tip)
   }
   const leave = () => {
     hide()
@@ -348,6 +354,11 @@ export function BarChart({ items, height = 170, unit = 'ml' }: { items: BarItem[
           </g>
         ))}
         {items.map((it, i) =>
+          it.extra ? (
+            <path key={`x${it.key}`} className={`bar waste${it.dim ? ' dim' : ''}`} d={bar(i, it.value + it.extra)} opacity={hot != null && hot !== i ? 0.55 : undefined} />
+          ) : null,
+        )}
+        {items.map((it, i) =>
           it.value > 0 ? (
             <path key={it.key} className={`bar${it.dim ? ' dim' : ''}`} d={bar(i, it.value)} opacity={hot != null && hot !== i ? 0.55 : undefined} />
           ) : null,
@@ -359,7 +370,7 @@ export function BarChart({ items, height = 170, unit = 'ml' }: { items: BarItem[
           ) : null,
         )}
         {hot == null && items[maxI]?.value > 0 && n <= 31 && (
-          <text className="lbl" x={cx(maxI)} y={y(items[maxI].value) - 5} textAnchor="middle">
+          <text className="lbl" x={cx(maxI)} y={y(items[maxI].value + (items[maxI].extra ?? 0)) - 5} textAnchor="middle">
             {Math.round(items[maxI].value)}
           </text>
         )}

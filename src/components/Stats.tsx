@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addDays, dayKey, dayStart, dayTotals, Feed, fmtDuration, hhmm, isOpen, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
+import { addDays, dayKey, dayStart, dayTotals, Feed, fmtDuration, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
 import { State, setChartView, setStatsOrder } from '../store'
 import { SortableCards } from './SortableCards'
 import { BarChart, BarItem, DayChart } from './Charts'
@@ -30,6 +30,7 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
     return k >= from && k <= to
   })
   const totals = dayTotals(sorted)
+  const wasteDay = wasteByDay(sorted)
   const items: BarItem[] = keys.map((k) => {
     const t = totals.get(k)
     const d = dayStart(k)
@@ -39,9 +40,10 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
       key: k,
       label: keys.length <= 7 ? d.toLocaleDateString('fr-FR', { weekday: 'short' }) : `${d.getDate()}/${d.getMonth() + 1}`,
       value: t?.ml ?? 0,
+      extra: wasteDay.get(k) ?? 0,
       target: reco,
       dim: k === today,
-      tip: `${long} · ${t?.ml ?? 0} ml${reco ? ` / ${reco}` : ''} · ${t?.count ?? 0} bib.`,
+      tip: `${long} · ${t?.ml ?? 0} ml bus${wasteDay.get(k) ? ` · ${wasteDay.get(k)} non bus` : ''}${reco ? ` / dose ${reco}` : ''} · ${t?.count ?? 0} bib.`,
     }
   })
 
@@ -58,15 +60,6 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
   const avgLaps = laps.length ? laps.reduce((a, b) => a + b, 0) / laps.length : null
   const waste = wasteMl(inRange)
   const wasteAll = wasteMl(sorted).wasted
-
-  // Lait non bu : par jour sur la période, ou par session quand on regarde une seule journée.
-  const wasteDay = wasteByDay(sorted)
-  const wasteItems: BarItem[] =
-    range === 'jour'
-      ? rowsForDay(sorted, day, s.settings.intervalMin)
-          .filter((r) => r.preparedMl && !isOpen(r))
-          .map((r) => ({ key: r.id, label: hhmm(r.ts), value: (r.preparedMl ?? 0) - r.bottleMl, tip: `${hhmm(r.ts)} · ${(r.preparedMl ?? 0) - r.bottleMl} ml non bus sur ${r.preparedMl} préparés` }))
-      : items.map((it) => ({ key: it.key, label: it.label, value: wasteDay.get(it.key) ?? 0, dim: it.dim, tip: `${it.tip.split(' · ')[0]} · ${wasteDay.get(it.key) ?? 0} ml non bus` }))
 
   // Profil horaire : ml moyens par biberon selon la tranche de 3 h.
   const buckets = SLOTS.map(() => ({ sum: 0, n: 0 }))
@@ -109,13 +102,13 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
             <button className="btn" aria-label="Jour suivant" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>›</button>
           </div>
           <DayChart rows={rowsForDay(sorted, day, s.settings.intervalMin)} target={recommendedMl(s.settings, dayStart(day))} nowH={day === today ? now.getHours() + now.getMinutes() / 60 : null} view={s.chartView} onView={setChartView} />
-          <div className="legend"><span><i />cumul bu</span><span><i className="dash" />dose recommandée</span></div>
               </>
             ) : (
               <>
           <h2>Consommation par jour</h2>
           <BarChart items={items} />
-          <div className="legend"><span><i />ml bus</span><span><i className="dash" />dose recommandée</span></div>
+          <div className="legend"><span><i />bu</span><span><i className="red" />non bu</span><span><i className="dash" />dose recommandée</span></div>
+          <div className="muted" style={{ marginTop: 6 }}>Non bu : {waste.wasted} ml sur la période · {wasteAll} ml depuis le début</div>
               </>
             ),
           },
@@ -144,18 +137,6 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
             {waste.tracked ? `${Math.round((waste.wasted / waste.prepared) * 100)} % du préparé sur la période` : 'Aucun biberon terminé sur la période'}
             <br />Cumul depuis le début : <b style={{ color: 'var(--text)' }}>{wasteAll} ml</b>
           </div>
-              </>
-            ),
-          },
-          {
-            id: 'wasteChart',
-            node: (
-              <>
-        <h2>Lait non bu {range === 'jour' ? 'par session' : 'par jour'}</h2>
-        <BarChart items={wasteItems} height={130} />
-        <div className="muted" style={{ marginTop: 6 }}>
-          {waste.wasted} ml sur la période · {wasteAll} ml depuis le début
-        </div>
               </>
             ),
           },
