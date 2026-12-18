@@ -58,6 +58,11 @@ const load = (): State => {
     const raw = localStorage.getItem(KEY)
     if (!raw) return base
     const s = JSON.parse(raw)
+    // Nouvelle carte « Biberons à venir » : placée sous « Alarme et rappels » dans un ordre déjà personnalisé.
+    if (Array.isArray(s.homeOrder) && s.homeOrder.length && !s.homeOrder.includes('upcoming')) {
+      const at = s.homeOrder.indexOf('reminders')
+      s.homeOrder.splice(at < 0 ? 1 : at + 1, 0, 'upcoming')
+    }
     if (!Array.isArray(s.reminders)) s.reminders = typeof s.leadMin === 'number' ? cleanReminders([...base.reminders, s.leadMin]) : base.reminders
     return { ...base, ...s, settings: { ...DEFAULT_SETTINGS, ...s.settings }, sync: { ...base.sync, lastAt: s.sync?.lastAt ?? null } }
   } catch {

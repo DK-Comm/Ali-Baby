@@ -26,23 +26,31 @@ final class AlarmScheduler {
         p.edit().putLong("at", at).putString("title", title).putString("body", body).apply();
         // Ne pas couper une alarme en train de sonner : l'appli reprogramme à chaque ouverture,
         // y compris quand c'est l'alarme elle-même qui l'ouvre en plein écran.
-        set(c, at, firePi(c, RC_FIRE, title, body));
+        boolean ok = set(c, at, firePi(c, RC_FIRE, title, body));
+        AlarmLog.add(c, "Programmée pour " + hm(at) + (ok ? "" : " (mode dégradé : alarmes exactes refusées)"));
+    }
+
+    static String hm(long at) {
+        return new java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.FRENCH).format(new java.util.Date(at));
     }
 
     /** Alarme d'essai, indépendante de la vraie alarme du biberon. */
     static void test(Context c, long at) {
         set(c, at, firePi(c, RC_TEST, "Test de l'alarme", "Si tu entends ceci, l'alarme du biberon fonctionne."));
+        AlarmLog.add(c, "Test programmé pour " + hm(at));
     }
 
-    private static void set(Context c, long at, PendingIntent fire) {
+    private static boolean set(Context c, long at, PendingIntent fire) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        if (am == null) return;
+        if (am == null) return false;
         PendingIntent show = PendingIntent.getActivity(c, 4202, new Intent(c, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {
             // Réveil « horloge » : exact, passe le mode économie d'énergie, visible dans la barre d'état.
             am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), fire);
+            return true;
         } catch (SecurityException e) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
+            return false;
         }
     }
 
@@ -54,7 +62,9 @@ final class AlarmScheduler {
     static void cancel(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am != null) am.cancel(firePi(c, RC_FIRE, null, null));
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (p.getLong("at", 0) > System.currentTimeMillis()) AlarmLog.add(c, "Annulée (prévue " + hm(p.getLong("at", 0)) + ")");
+        p.edit().clear().apply();
         // La sonnerie en cours n'est arrêtée que par l'utilisateur ou par un nouveau biberon (côté appli).
     }
 
@@ -62,6 +72,9 @@ final class AlarmScheduler {
     static void restore(Context c) {
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long at = p.getLong("at", 0);
-        if (at > System.currentTimeMillis()) set(c, at, firePi(c, RC_FIRE, p.getString("title", null), p.getString("body", null)));
+        if (at > System.currentTimeMillis()) {
+            set(c, at, firePi(c, RC_FIRE, p.getString("title", null), p.getString("body", null)));
+            AlarmLog.add(c, "Reprogrammée après redémarrage / mise à jour : " + hm(at));
+        }
     }
 }

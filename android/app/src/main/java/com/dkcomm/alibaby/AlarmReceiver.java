@@ -12,6 +12,7 @@ public class AlarmReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_FIRE.equals(action)) {
+            AlarmLog.add(context, "Déclenchée par Android");
             String title = intent.getStringExtra("title");
             String body = intent.getStringExtra("body");
             Intent ring = new Intent(context, AlarmService.class).setAction(AlarmService.ACTION_RING);
@@ -20,6 +21,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             try {
                 ContextCompat.startForegroundService(context, ring);
             } catch (RuntimeException e) {
+                AlarmLog.add(context, "Service refusé (" + e.getClass().getSimpleName() + ") : notification de secours");
                 // Le système refuse le service (économie d'énergie…) : notification d'alarme avec sonnerie, au minimum.
                 AlarmService.fallbackNotify(context, title, body);
             }

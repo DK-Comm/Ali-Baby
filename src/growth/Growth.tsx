@@ -122,22 +122,31 @@ function Curve({ pts, metric, birth, sex }: { pts: Point[]; metric: Metric; birt
   )
 }
 
-function Entry({ s, sorted }: { s: State; sorted: Measure[] }) {
+function Entry({ s, sorted, date, setDate }: { s: State; sorted: Measure[]; date: string; setDate: (d: string) => void }) {
   const [key, setKey] = useState<MetricKey>('weightG')
   const metric = METRICS.find((m) => m.key === key)!
   const pts = series(sorted, key)
-  const base = pts.length ? pts[pts.length - 1].value : metric.start // on repart toujours de la dernière mesure
+  const today = dayKey(new Date())
+  const existing = sorted.find((m) => m.date === date)
+  // Mesure précédente : la dernière avant la date choisie (permet de saisir des mesures antérieures à l'appli).
+  const before = pts.filter((p) => p.date < date)
+  const prev = before.length ? before[before.length - 1].value : null
+  const own = existing?.[key] ?? null
+  const base = own ?? prev ?? (pts.length ? pts[pts.length - 1].value : metric.start)
   const [draft, setDraft] = useState<Partial<Record<MetricKey, number>>>({})
   const value = draft[key] ?? base
-  const today = dayKey(new Date())
-  const existing = sorted.find((m) => m.date === today)
   const save = () => {
     saveMeasure({
-      ...(existing ?? { id: newId(), date: today, weightG: null, heightCm: null, headCm: null, author: s.profile?.name ?? '', updatedAt: '' }),
+      ...(existing ?? { id: newId(), date, weightG: null, heightCm: null, headCm: null, author: s.profile?.name ?? '', updatedAt: '' }),
       [key]: value,
     })
     setDraft((d) => ({ ...d, [key]: undefined }))
   }
+  const pick = (d: string) => {
+    setDate(d && d <= today ? d : today)
+    setDraft({})
+  }
+  const when = date === today ? 'aujourd’hui' : frDate(date, { day: 'numeric', month: 'short', year: '2-digit' })
   return (
     <Shell open={s.growthDockOpen} onOpen={setGrowthDockOpen} icon="⚖️" name="poids" label={`Nouvelle mesure · ${METRICS[0].short}, ${METRICS[1].short}, ${METRICS[2].short}`}>
       <div className="side growth-dock">
@@ -146,15 +155,20 @@ function Entry({ s, sorted }: { s: State; sorted: Measure[] }) {
             <button key={m.key} role="tab" aria-selected={m.key === key} className={m.key === key ? 'on' : ''} onClick={() => setKey(m.key)}>{m.short}</button>
           ))}
         </div>
+        <label className="g-date">
+          <span className="muted">Date de la mesure</span>
+          <input type="date" value={date} max={today} min={s.settings.birthDate || undefined} onChange={(e) => pick(e.target.value)} />
+          {date !== today && <button className="btn ghost sm" onClick={() => pick(today)}>Aujourd’hui</button>}
+        </label>
         <div className="row between">
           <div className="big num">{metric.fmt(value)}</div>
           <div className="muted" style={{ textAlign: 'right' }}>
-            {pts.length ? `dernière : ${metric.fmt(base)}` : 'première mesure'}
-            {value !== base && pts.length ? <><br />écart : {value > base ? '+' : '−'}{metric.fmtDelta(Math.abs(value - base))}</> : null}
+            {own != null ? `déjà saisie : ${metric.fmt(own)}` : prev != null ? `précédente : ${metric.fmt(prev)}` : 'première mesure'}
+            {prev != null && value !== prev ? <><br />écart : {value > prev ? '+' : '−'}{metric.fmtDelta(Math.abs(value - prev))}</> : null}
           </div>
         </div>
         <Ruler metric={metric} value={value} onChange={(v) => setDraft((d) => ({ ...d, [key]: v }))} />
-        <button className="cta" onClick={save}>Enregistrer {metric.short.toLowerCase()} · aujourd’hui</button>
+        <button className="cta" onClick={save}>{own != null ? 'Corriger' : 'Enregistrer'} {metric.short.toLowerCase()} · {when}</button>
       </div>
     </Shell>
   )
@@ -162,6 +176,7 @@ function Entry({ s, sorted }: { s: State; sorted: Measure[] }) {
 
 export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) {
   const sorted = liveMeasures(s.measures)
+  const [date, setDate] = useState(() => dayKey(new Date()))
   const { birthDate, sex } = s.settings
   const canRef = !!birthDate && !!sex
   const perDay = (m: Metric, v: number) => (m.key === 'weightG' ? `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))} g/jour` : `${v >= 0 ? '+' : '−'}${Math.abs(v * 7).toFixed(1).replace('.', ',')} cm/sem.`)
@@ -203,20 +218,30 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
         <div className="card">
           <h2>Historique des mesures</h2>
           {sorted.length === 0 && <div className="muted">Règle la valeur sur la réglette en bas, puis « Enregistrer ».</div>}
+          {sorted.length > 0 && <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>Appui sur une mesure pour la corriger. Pour une mesure ancienne, choisis sa date dans le bandeau.</div>}
           <div className="feeds">
             {[...sorted].reverse().map((m) => (
-              <div key={m.id} className="feed measure">
+              <div
+                key={m.id}
+                className="feed measure"
+                role="button"
+                title="Modifier cette mesure"
+                onClick={() => {
+                  setDate(m.date)
+                  setGrowthDockOpen(true)
+                }}
+              >
                 <span className="time">{frDate(m.date, { day: 'numeric', month: 'short', year: '2-digit' })}</span>
                 <span className="meta">
                   {METRICS.filter((x) => m[x.key] != null).map((x) => `${x.short} ${x.fmt(m[x.key] as number)}`).join(' · ')} · {m.author}
                 </span>
-                <button className="step sm" aria-label={`Supprimer la mesure du ${frDate(m.date)}`} onClick={() => confirm('Supprimer cette mesure ?') && deleteMeasure(m.id)}>×</button>
+                <button className="step sm" aria-label={`Supprimer la mesure du ${frDate(m.date)}`} onClick={(e) => { e.stopPropagation(); if (confirm('Supprimer cette mesure ?')) deleteMeasure(m.id) }}>×</button>
               </div>
             ))}
           </div>
         </div>
       </div>
-      <Entry s={s} sorted={sorted} />
+      <Entry s={s} sorted={sorted} date={date} setDate={setDate} />
     </>
   )
 }

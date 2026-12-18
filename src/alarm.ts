@@ -14,8 +14,14 @@ interface BottleAlarmPlugin {
   requestNotifications(): Promise<Diagnosis>
   diagnose(): Promise<Diagnosis>
   openSettings(o: { what: SettingKey }): Promise<void>
+  log(o: { msg: string }): Promise<void>
+  history(): Promise<{ items: AlarmEvent[] }>
 }
-export type SettingKey = 'notifications' | 'exact' | 'battery' | 'fullScreen' | 'app'
+export interface AlarmEvent {
+  t: number
+  m: string
+}
+export type SettingKey = 'notifications' | 'exact' | 'battery' | 'fullScreen' | 'dnd' | 'app'
 export interface Diagnosis {
   sdk: number
   maker: string
@@ -25,6 +31,7 @@ export interface Diagnosis {
   exact: boolean
   battery: boolean
   fullScreen: boolean
+  dnd: boolean
   nextAlarm: number
 }
 // Module natif Android : vraie alarme (flux « alarme », en boucle), pour réveiller la nuit.
@@ -39,6 +46,7 @@ let webRinging = false
 const ringListeners = new Set<() => void>()
 let ready: Promise<boolean> | null = null
 let lastKey = ''
+let lastArgs: Parameters<typeof scheduleAlarm> | null = null
 let lastFeedAt: number | null | undefined // heure du prochain biberon au dernier calcul (undefined = pas encore calculé)
 
 const init = (): Promise<boolean> => {
@@ -112,7 +120,25 @@ export const onRinging = (l: () => void) => {
   return () => void ringListeners.delete(l)
 }
 
-export const scheduleAlarm = async (feedAt: Date | null, reminders: number[], prepMin: number, babyName: string, sound = true, volume = 100): Promise<void> => {
+/** Journal d'événements de l'alarme (côté téléphone), pour comprendre un raté. */
+const alog = (msg: string) => (Capacitor.isNativePlatform() ? BottleAlarm.log({ msg }).catch(() => {}) : Promise.resolve())
+export const alarmHistory = async (): Promise<AlarmEvent[]> =>
+  Capacitor.isNativePlatform() ? BottleAlarm.history().then((r) => r.items ?? [], () => []) : []
+
+/**
+ * Programme l'alarme et les rappels du prochain biberon que CE téléphone doit donner.
+ * `note` explique le choix dans l'historique (ex. « Karine donne 22:00 »).
+ */
+export const scheduleAlarm = async (
+  feedAt: Date | null,
+  reminders: number[],
+  prepMin: number,
+  babyName: string,
+  sound = true,
+  volume = 100,
+  note = '',
+): Promise<void> => {
+  lastArgs = [feedAt, reminders, prepMin, babyName, sound, volume, note]
   const key = `${feedAt?.getTime() ?? ''}|${reminders.join(',')}|${prepMin}|${babyName}|${sound}|${volume}`
   if (key === lastKey) return
   lastKey = key
@@ -121,7 +147,6 @@ export const scheduleAlarm = async (feedAt: Date | null, reminders: number[], pr
   const newFeed = lastFeedAt !== undefined && feedMs !== lastFeedAt && feedMs != null && (lastFeedAt == null || feedMs > lastFeedAt)
   lastFeedAt = feedMs
   if (newFeed) await stopAlarm()
-  const ok = await init().catch(() => false)
   const now = new Date()
   const plan = planReminders(feedAt, reminders, babyName, now)
   const alarmAt = planAlarm(feedAt, prepMin, now)
@@ -130,6 +155,7 @@ export const scheduleAlarm = async (feedAt: Date | null, reminders: number[], pr
   const body = feedAt ? `Prévu à ${hhmm(feedAt)}` : ''
 
   if (!Capacitor.isNativePlatform()) {
+    const ok = await init().catch(() => false)
     webTimers.forEach(clearTimeout)
     webRinging = false
     webTimers = ok ? plan.map((r) => setTimeout(() => new Notification(r.title, { body: r.body }), r.at.getTime() - Date.now())) : []
@@ -144,12 +170,21 @@ export const scheduleAlarm = async (feedAt: Date | null, reminders: number[], pr
     ringListeners.forEach((l) => l())
     return
   }
-  // L'alarme ne dépend pas de l'autorisation des notifications.
+  // L'alarme passe en premier et ne dépend pas de l'autorisation des notifications.
   await BottleAlarm.setSound({ on: sound, volume }).catch(() => {})
-  if (alarmAt) await BottleAlarm.schedule({ at: alarmAt.getTime(), title, body }).catch(() => {})
-  else await BottleAlarm.cancel().catch(() => {})
+  if (alarmAt) {
+    await BottleAlarm.schedule({ at: alarmAt.getTime(), title, body }).catch((e) => alog(`ERREUR programmation : ${e?.message ?? e}`))
+    void alog(`Appli : alarme ${hhmm(alarmAt)} pour le biberon de ${hhmm(feedAt!)}${note ? ` (${note})` : ''}`)
+  } else {
+    await BottleAlarm.cancel().catch(() => {})
+    void alog(feedAt ? `Appli : pas d'alarme, heure dépassée (biberon prévu ${hhmm(feedAt)})${note ? ` (${note})` : ''}` : `Appli : pas d'alarme${note ? ` (${note})` : ''}`)
+  }
   ringListeners.forEach((l) => l())
-  if (!ok) return
+  const ok = await init().catch(() => false)
+  if (!ok) {
+    void alog('Appli : notifications refusées, rappels non programmés')
+    return
+  }
   await LocalNotifications.cancel({ notifications: Array.from({ length: MAX }, (_, i) => ({ id: BASE_ID + i })) }).catch(() => {})
   if (plan.length)
     await LocalNotifications.schedule({
@@ -169,6 +204,7 @@ export const PROBLEMS: { key: keyof Diagnosis; setting: SettingKey; label: strin
   { key: 'exact', setting: 'exact', label: 'Alarmes et rappels à l’heure exacte', help: 'Sinon Android peut décaler les rappels.' },
   { key: 'battery', setting: 'battery', label: 'Pas de restriction de batterie', help: 'Sur Samsung, une appli « en veille » ne sonne plus.' },
   { key: 'fullScreen', setting: 'fullScreen', label: 'Alarme en plein écran', help: 'Allume l’écran verrouillé comme le réveil.' },
+  { key: 'dnd', setting: 'dnd', label: 'Accès « Ne pas déranger »', help: 'Active Ali-Baby dans la liste : l’alarme sonnera même en mode Ne pas déranger ou Sommeil.' },
 ]
 
 export const diagnose = async (): Promise<Diagnosis | null> => (native() ? BottleAlarm.diagnose().catch(() => null) : null)
@@ -211,4 +247,5 @@ export const testReminder = async (sec = 10): Promise<boolean> => {
 /** À appeler au retour dans l'appli : reprogramme tout (après un réglage Android modifié). */
 export const rescheduleAll = () => {
   lastKey = ''
+  if (lastArgs) void scheduleAlarm(...lastArgs)
 }

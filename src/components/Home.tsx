@@ -1,8 +1,8 @@
 import { AlarmWarning } from './AlarmCheck'
-import { bottlesOf, breastSecs, dayKey, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, predictNext, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
+import { bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
-import { setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
+import { saveSettings, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
 
@@ -49,6 +49,83 @@ const SoundControl = ({ on, volume }: { on: boolean; volume: number }) => (
     </div>
   </div>
 )
+
+const Moon = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
+  </svg>
+)
+const SmallBell = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+  </svg>
+)
+
+/**
+ * Biberons à venir (18 h) : heure, quantité estimée, heure d'alarme, et qui le donne.
+ * Un prénom choisi : seul son téléphone sonne pour ce biberon. Aucun : les deux.
+ */
+function Upcoming({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date }) {
+  const slots = slotTimes(sorted, s.settings.intervalMin)
+  if (!slots.length) return <div className="muted">Après le premier biberon enregistré.</div>
+  const who = dutyList(sorted, s.settings.duty)
+  const me = s.profile?.name ?? ''
+  const names = dutyNames(sorted, me, now)
+  const last = sorted[sorted.length - 1]
+  const mls = slots.map((t) => predictNext(sorted, s.settings, t).prepareMl)
+  const total = mls.reduce((a, b) => a + b, 0)
+  const diff = Math.round((slots[0].getTime() - now.getTime()) / 60000)
+  const hours = Math.round((slots[slots.length - 1].getTime() - new Date(last.ts).getTime()) / 3600000)
+  const color = (n: string) => (names.findIndex((x) => sameName(x, n)) === 1 ? 'b' : 'a')
+  return (
+    <>
+      <div className="muted up-sub">
+        {diff >= 0 ? `Prochain dans ${fmtDuration(diff)}` : `En retard de ${fmtDuration(-diff)}`} · depuis le biberon de {hhmm(last.ts)}
+      </div>
+      <div className="up-list">
+        {slots.map((t, i) => {
+          const alarm = new Date(t.getTime() - s.prepMin * 60000)
+          const h = alarm.getHours()
+          const night = h >= 22 || h < 6
+          return (
+            <div key={i} className={`up-row${i === 0 ? ' first' : ''}${t < now ? ' late' : ''}`}>
+              <b className="up-time num">{hhmm(t)}</b>
+              <span className="up-mid">
+                <b className="num">{mls[i] ? `≈ ${mls[i]} ml` : '—'}</b>
+                <small className="num">
+                  {night ? <Moon /> : <SmallBell />} {hhmm(alarm)} · {who[i] || 'les deux'}
+                </small>
+              </span>
+              <span className="up-who">
+                {names.map((n) => {
+                  const on = !!who[i] && sameName(who[i], n)
+                  return (
+                    <button
+                      key={n}
+                      className={`who-btn ${color(n)}${on ? ' on' : ''}`}
+                      aria-pressed={on}
+                      onClick={() => saveSettings({ duty: toggleDuty(sorted, s.settings.duty, i, n) })}
+                    >
+                      {n}
+                    </button>
+                  )
+                })}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+      <div className="muted up-note">
+        Aucun prénom choisi : les deux téléphones sonnent. Un prénom choisi : seul son téléphone sonne, l’alarme de l’autre est annulée. Nouvel appui : on revient aux deux.
+      </div>
+      <div className="up-foot">
+        <span className="muted">{slots.length} biberons sur {hours} h</span>
+        <b className="num">≈ {total} ml à prévoir</b>
+      </div>
+    </>
+  )
+}
 
 const CHECKS: { key: 'urine' | 'stool' | 'vitD' | 'navel'; label: string }[] = [
   { key: 'urine', label: 'Urine' },
@@ -141,7 +218,12 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const wasteAll = [...wasteMap.values()].reduce((a, b) => a + b, 0)
   const dateLabel = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 
-  const alarmAt = nextAt ? new Date(nextAt.getTime() - s.prepMin * 60000) : null
+  // Alarme de CE téléphone : premier biberon sans prénom ou avec le sien (tour de garde).
+  const slots = slotTimes(sorted, s.settings.intervalMin)
+  const who = dutyList(sorted, s.settings.duty)
+  const myAt = myNextFeedAt(slots, who, s.profile?.name ?? '')
+  const alarmAt = myAt ? new Date(myAt.getTime() - s.prepMin * 60000) : null
+  const otherFirst = !!who[0] && !sameName(who[0], s.profile?.name ?? '')
   const weight = trend(series(liveMeasures(s.measures), 'weightG'))
   const [editing, setEditing] = useState(false)
   const dark = s.theme === 'dark' || (s.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
@@ -179,7 +261,8 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           <h2>Alarme et rappels</h2>
           <AlarmWarning onFix={goSettings} />
           <div className="big num">{alarmAt ? hhmm(alarmAt) : '—'}</div>
-          <div className="muted">{alarmAt ? (alarmAt > now ? (s.alarmSound ? 'alarme sonore' : 'vibreur seul') : 'alarme passée') : 'après le premier biberon'}</div>
+          <div className="muted">{alarmAt ? (alarmAt > now ? (s.alarmSound ? 'alarme sonore' : 'vibreur seul') : 'alarme passée') : slots.length ? 'aucune : biberons attribués à l’autre parent' : 'après le premier biberon'}</div>
+          {otherFirst && slots[0] && <div className="muted" style={{ fontSize: 13 }}>{who[0]} donne celui de {hhmm(slots[0])}</div>}
           <div className="row between prep">
             <button className="step sm" aria-label="Préparation : 5 minutes de moins" disabled={s.prepMin <= 0} onClick={() => setPrepMin(s.prepMin - 5)}>−</button>
             <span className="prep-v"><b className="num">{s.prepMin} min</b><small>préparation</small></span>
@@ -192,6 +275,16 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
               {s.reminders.map((m) => <span key={m} className="tag yes">{m ? `−${m} min` : 'à l’heure'}</span>)}
             </span>
           </button>
+        </>
+      ),
+    },
+    {
+      id: 'upcoming',
+      title: 'Biberons à venir',
+      node: (
+        <>
+          <h2>Biberons à venir</h2>
+          <Upcoming s={s} sorted={sorted} now={now} />
         </>
       ),
     },
@@ -307,7 +400,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
 
       <SortableCards
         cards={cards.filter((c) => !s.homeHidden.includes(c.id))}
-        order={s.homeOrder.length ? s.homeOrder : ['next', 'today', 'reminders', 'chart', 'list']}
+        order={s.homeOrder.length ? s.homeOrder : ['next', 'reminders', 'upcoming', 'today', 'chart', 'list']}
         onOrder={setHomeOrder}
         editing={editing}
         onRemove={(id) => setHomeHidden([...s.homeHidden, id])}

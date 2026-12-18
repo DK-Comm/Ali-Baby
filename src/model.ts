@@ -55,7 +55,17 @@ export interface Settings {
   sheetKey: string // clé partagée avec le script
   warmTable: WarmStep[] // temps du chauffe-biberon par quantité (données constructeur, modifiables)
   resetAt: string // date de la dernière réinitialisation ('' si aucune) : le tableur fige ce qui précède
+  duty: Duty // qui donne les prochains biberons (partagé entre les téléphones)
   updatedAt: string
+}
+
+/**
+ * Qui donne les prochains biberons. `who[i]` = prénom pour le i-ème biberon à venir ('' = les deux téléphones sonnent),
+ * compté à partir du biberon enregistré à `base` (ts). Chaque biberon enregistré depuis décale la liste d'un rang.
+ */
+export interface Duty {
+  base: string
+  who: string[]
 }
 
 // Chauffe-biberon : données constructeur fournies (60 ml 2'50", 120 ml 4'00", 180 ml 4'50", 240 ml 5'30").
@@ -129,6 +139,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sheetUrl: '',
   sheetKey: '',
   resetAt: '',
+  duty: { base: '', who: [] },
   updatedAt: '1970-01-01T00:00:00.000Z',
 }
 
@@ -440,3 +451,52 @@ export const mergeFeeds = (
 
 export const newId = (): string =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+// ---- Biberons à venir et tour de garde ----
+
+export const UPCOMING_N = 6
+
+export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/** Heures des `n` prochains biberons : dernier biberon + intervalle, puis toutes les `intervalMin`. */
+export const slotTimes = (sorted: Feed[], intervalMin: number, n = UPCOMING_N): Date[] => {
+  const last = sorted[sorted.length - 1]
+  if (!last) return []
+  const t0 = new Date(last.ts).getTime()
+  return Array.from({ length: n }, (_, i) => new Date(t0 + (i + 1) * intervalMin * 60000))
+}
+
+/** Prénom choisi pour chaque biberon à venir (décalé des biberons enregistrés depuis le choix). */
+export const dutyList = (sorted: Feed[], duty: Duty | undefined, n = UPCOMING_N): string[] => {
+  const out = Array.from({ length: n }, () => '')
+  if (!duty?.base || !duty.who?.length) return out
+  const shift = sorted.filter((f) => f.ts > duty.base).length
+  duty.who.slice(shift, shift + n).forEach((w, i) => (out[i] = w || ''))
+  return out
+}
+
+/** Nouveau tour de garde après un appui sur `name` pour le biberon de rang `i` (nouvel appui = retour aux deux). */
+export const toggleDuty = (sorted: Feed[], duty: Duty | undefined, i: number, name: string): Duty => {
+  const who = dutyList(sorted, duty)
+  who[i] = sameName(who[i], name) ? '' : name
+  const last = sorted[sorted.length - 1]
+  return { base: last ? last.ts : '', who }
+}
+
+/** Biberon pour lequel CE téléphone doit sonner : le premier sans prénom, ou avec le prénom de `me`. */
+export const myNextFeedAt = (slots: Date[], who: string[], me: string): Date | null => {
+  const i = slots.findIndex((_, k) => !who[k] || sameName(who[k], me))
+  return i < 0 ? null : slots[i]
+}
+
+/** Prénoms proposés sur les boutons : ce téléphone et les autres auteurs récents (hors « Papier »), par ordre alphabétique. */
+export const dutyNames = (sorted: Feed[], me: string, now: Date): string[] => {
+  const since = now.getTime() - 4 * 86400000
+  const count = new Map<string, number>()
+  for (const f of sorted) {
+    if (new Date(f.ts).getTime() < since || !f.author || sameName(f.author, 'Papier') || sameName(f.author, me)) continue
+    count.set(f.author, (count.get(f.author) ?? 0) + 1)
+  }
+  const others = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n)
+  return [me, ...others].filter(Boolean).slice(0, 2).sort((a, b) => a.localeCompare(b, 'fr'))
+}

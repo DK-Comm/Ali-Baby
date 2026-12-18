@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
@@ -41,7 +42,12 @@ public class AlarmService extends Service {
     private Vibrator vibrator;
     private PowerManager.WakeLock wake;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable timeout = this::stopSelf;
+    private final Runnable timeout = () -> {
+        AlarmLog.add(this, "Arrêt automatique après 3 min");
+        stopSelf();
+    };
+    private int prevFilter = -1; // mode « Ne pas déranger » à rétablir après la sonnerie
+    private int prevVolume = -1; // volume « alarme » à rétablir après la sonnerie
 
     static void stop(Context c) {
         c.stopService(new Intent(c, AlarmService.class));
@@ -120,6 +126,7 @@ public class AlarmService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            if (ringing) AlarmLog.add(this, "Arrêtée (bouton Arrêter)");
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -136,6 +143,7 @@ public class AlarmService extends Service {
         try {
             ServiceCompat.startForeground(this, NOTIF_ID, n, type);
         } catch (RuntimeException e) {
+            AlarmLog.add(this, "Avant-plan refusé (" + e.getClass().getSimpleName() + ") : notification de secours");
             // Avant-plan refusé : notification de secours, et on sonne tant que le système nous laisse vivre.
             fallbackNotify(this, title, body);
         }
@@ -158,6 +166,8 @@ public class AlarmService extends Service {
         SharedPreferences sp = getSharedPreferences(SOUND_PREFS, Context.MODE_PRIVATE);
         boolean soundOn = sp.getBoolean("on", true);
         float vol = sp.getInt("volume", 100) / 100f;
+        if (soundOn) forceAudible();
+        AlarmLog.add(this, soundOn ? "Sonnerie démarrée (volume " + Math.round(vol * 100) + " %)" : "Vibreur démarré (son coupé dans l'appli)");
         if (soundOn) try {
             player = new MediaPlayer();
             player.setAudioAttributes(attrs);
@@ -167,6 +177,7 @@ public class AlarmService extends Service {
             player.prepare();
             player.start();
         } catch (Exception e) {
+            AlarmLog.add(this, "Lecteur principal en échec (" + e.getClass().getSimpleName() + "), sonnerie système");
             if (player != null) player.release();
             player = null;
             try {
@@ -197,9 +208,64 @@ public class AlarmService extends Service {
         handler.postDelayed(timeout, MAX_MS);
     }
 
+    /**
+     * L'alarme doit sonner quoi qu'il arrive : lève le mode « Ne pas déranger » / Sommeil le temps de la sonnerie
+     * (si l'accès a été donné à l'appli) et remonte le volume « alarme » s'il est trop bas. Tout est rétabli à l'arrêt.
+     */
+    private void forceAudible() {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        try {
+            if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                int f = nm.getCurrentInterruptionFilter();
+                if (f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN) {
+                    if (nm.isNotificationPolicyAccessGranted()) {
+                        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
+                        prevFilter = f;
+                        AlarmLog.add(this, "« Ne pas déranger » levé le temps de l'alarme");
+                    } else {
+                        AlarmLog.add(this, "« Ne pas déranger » actif et accès non donné : l'alarme peut être muette");
+                    }
+                }
+            }
+        } catch (Exception e) {
+            AlarmLog.add(this, "« Ne pas déranger » non modifiable (" + e.getClass().getSimpleName() + ")");
+        }
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+                int cur = am.getStreamVolume(AudioManager.STREAM_ALARM);
+                int floor = (int) Math.ceil(max * 0.6);
+                if (cur < floor) {
+                    am.setStreamVolume(AudioManager.STREAM_ALARM, floor, 0);
+                    prevVolume = cur;
+                    AlarmLog.add(this, "Volume alarme remonté de " + cur + " à " + floor + " sur " + max);
+                }
+            }
+        } catch (Exception e) {
+            AlarmLog.add(this, "Volume alarme non modifiable (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    private void restoreAudio() {
+        try {
+            if (prevVolume >= 0) {
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am != null) am.setStreamVolume(AudioManager.STREAM_ALARM, prevVolume, 0);
+            }
+        } catch (Exception ignored) {}
+        prevVolume = -1;
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (prevFilter >= 0 && nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) nm.setInterruptionFilter(prevFilter);
+        } catch (Exception ignored) {}
+        prevFilter = -1;
+    }
+
     @Override
     public void onDestroy() {
         ringing = false;
+        restoreAudio();
         handler.removeCallbacks(timeout);
         try {
             if (player != null) {

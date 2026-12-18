@@ -7,7 +7,7 @@ import { Journal } from './components/Journal'
 import { Login } from './components/Login'
 import { SettingsPage } from './components/SettingsPage'
 import { Stats } from './components/Stats'
-import { Feed, isActive, liveFeeds, nextFeedAt, withBottles } from './model'
+import { dutyList, Feed, hhmm, isActive, liveFeeds, myNextFeedAt, sameName, slotTimes, withBottles } from './model'
 import { Dock } from './components/Dock'
 import { UpdateBanner } from './components/UpdateCard'
 import { Growth } from './growth/Growth'
@@ -58,10 +58,17 @@ export default function App() {
   }, [logged])
 
   // Alarme : reprogrammée dès que le dernier biberon ou l'intervalle change (y compris via la synchro).
-  const nextTs = nextFeedAt(sorted, s.settings.intervalMin)?.getTime() ?? null
+  // Tour de garde : si un prénom est choisi pour un biberon, seul ce téléphone-là sonne pour lui.
+  const me = s.profile?.name ?? ''
+  const slots = slotTimes(sorted, s.settings.intervalMin)
+  const who = dutyList(sorted, s.settings.duty)
+  const mine = myNextFeedAt(slots, who, me)
+  const nextTs = mine?.getTime() ?? null
+  const skipped = slots.findIndex((t) => t.getTime() === nextTs)
+  const dutyNote = skipped > 0 ? who.slice(0, skipped).map((w, i) => `${w} donne ${hhmm(slots[i])}`).join(', ') : slots.length && !mine ? 'tous les biberons à venir sont attribués à l’autre parent' : who[0] && sameName(who[0], me) ? `${me} donne ${hhmm(slots[0])}` : ''
   useEffect(() => {
-    if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.reminders, s.prepMin, s.settings.babyName, s.alarmSound, s.alarmVolume)
-  }, [logged, nextTs, s.reminders, s.prepMin, s.settings.babyName, s.alarmSound, s.alarmVolume])
+    if (logged) void scheduleAlarm(nextTs ? new Date(nextTs) : null, s.reminders, s.prepMin, s.settings.babyName, s.alarmSound, s.alarmVolume, dutyNote)
+  }, [logged, nextTs, s.reminders, s.prepMin, s.settings.babyName, s.alarmSound, s.alarmVolume, dutyNote])
 
   // Alarme en train de sonner : bandeau pour l'arrêter depuis l'appli.
   const [ringing, setRinging] = useState(false)

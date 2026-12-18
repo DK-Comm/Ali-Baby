@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { Diagnosis, diagnose, fixSetting, PROBLEMS, problemCount, rescheduleAll, testAlarm, testReminder } from '../alarm'
+import { AlarmEvent, alarmHistory, Diagnosis, diagnose, fixSetting, PROBLEMS, problemCount, rescheduleAll, testAlarm, testReminder } from '../alarm'
 
 /** État des réglages Android, relu à chaque retour dans l'appli. */
 export function useDiagnosis() {
@@ -39,6 +39,11 @@ export function AlarmWarning({ onFix }: { onFix: () => void }) {
 export function AlarmCheck() {
   const d = useDiagnosis()
   const [msg, setMsg] = useState('')
+  const [log, setLog] = useState<AlarmEvent[]>([])
+  const [all, setAll] = useState(false)
+  useEffect(() => {
+    void alarmHistory().then(setLog)
+  }, [d])
   const native = Capacitor.isNativePlatform()
   return (
     <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -71,7 +76,7 @@ export function AlarmCheck() {
       )}
       {d && d.maker.toLowerCase() === 'samsung' && (
         <div className="muted" style={{ fontSize: 13 }}>
-          Samsung : vérifie aussi Paramètres → Batterie → Limites d’utilisation en arrière-plan, et que Ali-Baby n’est pas dans « Applications en veille » ou « en veille prolongée ».
+          Samsung : donne l’accès « Ne pas déranger » ci-dessus (c’est ce qui laisse sonner l’alarme en mode Sommeil), et vérifie Paramètres → Batterie → Limites d’utilisation en arrière-plan, et que Ali-Baby n’est pas dans « Applications en veille » ou « en veille prolongée ».
         </div>
       )}
       <div className="row" style={{ gap: 8 }}>
@@ -98,6 +103,22 @@ export function AlarmCheck() {
         </button>
       </div>
       {msg && <div className="muted" style={{ fontSize: 13 }}>{msg}</div>}
+      {native && (
+        <div className="alog">
+          <div className="row between">
+            <b style={{ fontSize: 14 }}>Historique de l’alarme</b>
+            <button className="btn ghost sm" onClick={() => void alarmHistory().then(setLog)}>Actualiser</button>
+          </div>
+          {log.length === 0 && <div className="muted" style={{ fontSize: 13 }}>Rien pour l’instant.</div>}
+          {[...log].reverse().slice(0, all ? 60 : 12).map((e, i) => (
+            <div key={i} className="alog-row">
+              <span className="num">{new Date(e.t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+              <span>{e.m}</span>
+            </div>
+          ))}
+          {log.length > 12 && !all && <button className="btn ghost sm" onClick={() => setAll(true)}>Tout afficher</button>}
+        </div>
+      )}
     </div>
   )
 }

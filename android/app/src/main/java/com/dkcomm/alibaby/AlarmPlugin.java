@@ -99,8 +99,27 @@ public class AlarmPlugin extends Plugin {
         r.put("reminderChannel", channelOn(nm, "biberon"));
         r.put("exact", Build.VERSION.SDK_INT < 31 || am == null || am.canScheduleExactAlarms());
         r.put("battery", pm == null || pm.isIgnoringBatteryOptimizations(c.getPackageName()));
+        r.put("dnd", Build.VERSION.SDK_INT < Build.VERSION_CODES.M || nm == null || nm.isNotificationPolicyAccessGranted());
         r.put("fullScreen", Build.VERSION.SDK_INT < 34 || nm == null || nm.canUseFullScreenIntent());
         r.put("nextAlarm", AlarmScheduler.next(c));
+        call.resolve(r);
+    }
+
+    /** Ajoute une ligne à l'historique de l'alarme (événements côté appli). */
+    @PluginMethod
+    public void log(PluginCall call) {
+        AlarmLog.add(getContext(), call.getString("msg", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void history(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            r.put("items", new com.getcapacitor.JSArray(AlarmLog.all(getContext()).toString()));
+        } catch (Exception e) {
+            r.put("items", new com.getcapacitor.JSArray());
+        }
         call.resolve(r);
     }
 
@@ -126,6 +145,9 @@ public class AlarmPlugin extends Plugin {
                 break;
             case "battery":
                 i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg);
+                break;
+            case "dnd":
+                i = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
                 break;
             case "fullScreen":
                 i = Build.VERSION.SDK_INT >= 34 ? new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) : null;

@@ -166,3 +166,33 @@ describe('warmSec', () => {
   })
   it('rien sans quantité', () => expect(warmSec(0, DEFAULT_WARM_TABLE)).toBeNull())
 })
+
+import { dutyList, dutyNames, myNextFeedAt, slotTimes, toggleDuty } from './model'
+describe('tour de garde', () => {
+  const f = (ts: string, author = 'David') => ({ id: ts, ts, author, deleted: false }) as unknown as Parameters<typeof slotTimes>[0][number]
+  const feeds = [f('2026-12-18T10:00:00.000Z'), f('2026-12-18T13:00:00.000Z', 'Karine')]
+  it('6 biberons toutes les 3 h depuis le dernier', () => {
+    const s = slotTimes(feeds, 180)
+    expect(s).toHaveLength(6)
+    expect(s[0].toISOString()).toBe('2026-12-18T16:00:00.000Z')
+    expect(s[5].toISOString()).toBe('2026-12-19T07:00:00.000Z')
+  })
+  it('choix, retour aux deux, et décalage après un biberon', () => {
+    let d = toggleDuty(feeds, undefined, 1, 'Karine')
+    expect(dutyList(feeds, d)).toEqual(['', 'Karine', '', '', '', ''])
+    expect(dutyList(feeds, toggleDuty(feeds, d, 1, 'Karine'))).toEqual(['', '', '', '', '', ''])
+    d = toggleDuty(feeds, d, 0, 'Karine')
+    const after = [...feeds, f('2026-12-18T15:20:00.000Z', 'Karine')]
+    expect(dutyList(after, d)).toEqual(['Karine', '', '', '', '', ''])
+  })
+  it('alarme de ce téléphone : premier biberon libre ou à soi', () => {
+    const s = slotTimes(feeds, 180)
+    expect(myNextFeedAt(s, ['Karine', '', ''], 'David')).toEqual(s[1])
+    expect(myNextFeedAt(s, ['Karine', 'david'], 'David')).toEqual(s[1])
+    expect(myNextFeedAt(s, ['Karine', '', ''], 'Karine')).toEqual(s[0])
+    expect(myNextFeedAt(s, Array(6).fill('Karine'), 'David')).toBeNull()
+  })
+  it('prénoms : soi et l’autre parent, sans « Papier »', () => {
+    expect(dutyNames([...feeds, f('2026-12-18T14:00:00.000Z', 'Papier')], 'David', new Date('2026-12-18T16:00:00Z'))).toEqual(['David', 'Karine'])
+  })
+})

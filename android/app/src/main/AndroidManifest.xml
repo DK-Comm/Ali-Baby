@@ -53,6 +53,8 @@
     <!-- Alarme plein écran par-dessus l'écran verrouillé, et exemption de l'économie d'énergie -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Lever « Ne pas déranger » / Sommeil le temps de l'alarme (accès accordé par l'utilisateur) -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Dictée vocale des observations -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <queries>
