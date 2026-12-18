@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { fmtDur, hhmm, isOpen, Row } from '../model'
+import type { ChartView } from '../store'
 
 const W = 340
 const PL = 30
@@ -34,135 +35,258 @@ const useTip = () => {
   return { ref, tip, show, hide: () => setTip(null), toVb }
 }
 
-/** Journée : cumul bu au fil des heures (courbe en escalier) face à la dose recommandée. */
-/**
- * Consommation du jour : un bâton par biberon, placé à son heure sur l'axe 0-24 h.
- * L'écart entre deux bâtons montre le temps réel entre les biberons (laps affiché entre eux).
- */
-export function DayChart({ rows, target, nowH }: { rows: Row[]; target: number | null; nowH: number | null }) {
-  const H = 200
-  const top = 22
-  const base = 138
-  const { ref, tip, show, hide, toVb } = useTip()
-  const [hot, setHot] = useState<number | null>(null)
-  const total = rows.length ? rows[rows.length - 1].cumulMl : 0
-  const vals = rows.map((r) => (isOpen(r) ? r.preparedMl ?? r.bottleMl : r.bottleMl))
-  // Lait non bu (préparé − bu) en rouge en haut du bâton, pour les sessions terminées.
-  const waste = rows.map((r) => (isOpen(r) ? 0 : Math.max(0, (r.preparedMl ?? r.bottleMl) - r.bottleMl)))
-  const max = niceMax(Math.max(60, ...vals.map((v, i) => v + waste[i])) * 1.12)
-  const x = (h: number) => PL + (h / 24) * (W - PL - PR)
-  const y = (v: number) => base - (v / max) * (base - top)
-  const hourOf = (r: Row) => {
-    const d = new Date(r.ts)
-    return d.getHours() + d.getMinutes() / 60
-  }
-  const bw = 12
-  const bars = rows.map((r, i) => ({ r, i, cx: x(hourOf(r)), v: vals[i], w: waste[i], open: isOpen(r) }))
-  const fmtLaps = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`
+/** Une prise de la journée : biberon (ml) ou tétée (minutes). Une session avec les deux donne deux prises. */
+interface Item {
+  r: Row
+  kind: 'bib' | 'sein'
+  v: number // ml bus (ou préparés si en cours) / minutes de sein
+  w: number // ml non bus
+  open: boolean
+  h: number // heure décimale
+  tip: string
+}
 
-  const onMove = (e: React.PointerEvent) => {
-    if (!bars.length) return
-    const vx = toVb(e.clientX)
-    let best = 0
-    bars.forEach((p, i) => {
-      if (Math.abs(p.cx - vx) < Math.abs(bars[best].cx - vx)) best = i
-    })
-    const p = bars[best]
-    setHot(best)
-    const laps = p.r.lapsMin != null ? ` · laps ${fmtLaps(p.r.lapsMin)}` : ''
-    const sein = p.r.breastMin ? ` · sein ${fmtDur((p.r.breastL ?? p.r.breastMin * 60) + (p.r.breastR ?? 0))}` : ''
-    const bib = p.v === 0 && p.r.breastMin && !p.open ? '' : ` · ${p.open ? `${p.v} ml prép.` : `${p.v} ml bu`}`
-    const nb = p.w > 0 ? ` · ${p.w} ml non bu` : ''
-    show(p.cx, y(Math.max(p.v + p.w, 1)), `${hhmm(p.r.ts)}${bib}${nb}${sein}${laps}`)
+const fmtLaps = (m: number) => `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, '0')}`
+
+const itemsOf = (rows: Row[]): Item[] => {
+  const out: Item[] = []
+  for (const r of rows) {
+    const d = new Date(r.ts)
+    const h = d.getHours() + d.getMinutes() / 60
+    const open = isOpen(r)
+    const v = open ? r.preparedMl ?? r.bottleMl : r.bottleMl
+    const w = open ? 0 : Math.max(0, (r.preparedMl ?? r.bottleMl) - r.bottleMl)
+    const laps = r.lapsMin != null ? ` · laps ${fmtLaps(r.lapsMin)}` : ''
+    if (v > 0 || (open && !r.breastMin)) out.push({ r, kind: 'bib', v, w, open, h, tip: `${hhmm(r.ts)} · ${open ? `${v} ml prép.` : `${v} ml bu`}${w ? ` · ${w} ml non bu` : ''}${laps}` })
+    if (r.breastMin > 0) {
+      const sec = (r.breastL ?? r.breastMin * 60) + (r.breastR ?? 0)
+      out.push({ r, kind: 'sein', v: r.breastMin, w: 0, open, h, tip: `${hhmm(r.ts)} · sein ${fmtDur(sec)}${laps}` })
+    }
   }
-  const leave = () => {
-    hide()
-    setHot(null)
-  }
+  return out
+}
+
+const VIEWS: { id: ChartView; label: string }[] = [
+  { id: 'frise', label: 'Frise' },
+  { id: 'cols', label: 'Colonnes' },
+  { id: 'axe', label: 'Heures' },
+]
+
+/**
+ * Consommation du jour, en trois vues au choix (mémorisé sur ce téléphone) :
+ * Frise (une ligne par prise, espacée selon le temps réel), Colonnes (régulières, heure sous chacune),
+ * Heures (axe 0-24 h, biberons en bâtons et sein dans un couloir à sa vraie durée).
+ */
+export function DayChart({ rows, target, nowH, view, onView }: { rows: Row[]; target: number | null; nowH: number | null; view: ChartView; onView: (v: ChartView) => void }) {
+  const total = rows.length ? rows[rows.length - 1].cumulMl : 0
+  const items = itemsOf(rows)
+  const hasSein = items.some((i) => i.kind === 'sein')
+  const hasWaste = items.some((i) => i.w > 0)
   return (
-    <div className="chart" ref={ref}>
+    <div className="chart">
       <div className="chart-sum">
         <b className="num">{total} ml</b>
         <span className="muted">{target != null ? ` / ${target} ml recommandés` : ' aujourd’hui'}</span>
-        {(rows.some((r) => r.breastMin > 0) || waste.some((w) => w > 0)) && (
-          <span className="legend">
-            <i className="lg-bib" /> biberon
-            {rows.some((r) => r.breastMin > 0) && (
-              <>
-                <i className="lg-sein" /> sein
-              </>
-            )}
-            {waste.some((w) => w > 0) && (
-              <>
-                <i className="lg-waste" /> non bu
-              </>
-            )}
-          </span>
-        )}
+        <span className="legend">
+          <i className="lg-bib" /> biberon
+          {hasSein && (
+            <>
+              <i className="lg-sein" /> sein
+            </>
+          )}
+          {hasWaste && (
+            <>
+              <i className="lg-waste" /> non bu
+            </>
+          )}
+        </span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Biberons du jour : ${rows.length}, total ${total} ml`}>
+      <div className="seg chart-views" role="tablist" aria-label="Vue du graphe">
+        {VIEWS.map((v) => (
+          <button key={v.id} role="tab" aria-selected={view === v.id} className={view === v.id ? 'on' : ''} onClick={() => onView(v.id)}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+      {items.length === 0 ? (
+        <div className="muted chart-empty">Aucun biberon enregistré</div>
+      ) : view === 'cols' ? (
+        <ColsView items={items} />
+      ) : view === 'axe' ? (
+        <AxeView items={items} nowH={nowH} />
+      ) : (
+        <FriseView items={items} />
+      )}
+    </div>
+  )
+}
+
+/** Échelle commune : ml pour les biberons ; sein ramené sur la même hauteur (60 min = haut de l'échelle). */
+const scaleOf = (items: Item[]) => niceMax(Math.max(60, ...items.filter((i) => i.kind === 'bib').map((i) => i.v + i.w)) * 1.05)
+const seinH = (min: number, max: number) => (Math.min(min, 60) / 60) * max
+
+/** A · Colonnes régulières : une colonne par prise, heure écrite à la verticale dessous. */
+function ColsView({ items }: { items: Item[] }) {
+  const { ref, tip, show, hide } = useTip()
+  const [hot, setHot] = useState<number | null>(null)
+  const top = 18
+  const base = 140
+  const H = base + 44
+  const max = scaleOf(items)
+  const y = (v: number) => base - (v / max) * (base - top)
+  const cw = (W - PL - PR) / Math.max(items.length, 6)
+  const bw = Math.min(22, cw * 0.66)
+  return (
+    <div className="chart-box" ref={ref} onPointerLeave={() => (hide(), setHot(null))}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Prises du jour en colonnes">
         {ticksFor(max).map((t) => (
           <g key={t}>
             <line className="gridl" x1={PL} x2={W - PR} y1={y(t)} y2={y(t)} />
             <text className="axis" x={PL - 6} y={y(t) + 3.5} textAnchor="end">{Math.round(t)}</text>
           </g>
         ))}
-        {/* repères horaires discrets : minuit, midi, minuit */}
-        {[0, 6, 12, 18, 24].map((h) => (
-          <line key={h} className="hour-t" x1={x(h)} x2={x(h)} y1={base} y2={base + 4} />
-        ))}
-        {nowH != null && <line className="now" x1={x(nowH)} x2={x(nowH)} y1={top} y2={base} />}
-        {bars.map((p, i) => {
-          const prev = bars[i - 1]
-          const gap = prev ? p.cx - prev.cx : 0
+        {items.map((it, i) => {
+          const cx = PL + cw * (i + 0.5)
+          const v = it.kind === 'sein' ? seinH(it.v, max) : it.v
+          const dim = hot != null && hot !== i ? ' dim' : ''
+          const cls = it.kind === 'sein' ? ' breast' : it.open ? ' open' : ''
           return (
-            <g key={p.r.id}>
-              {/* heure du biberon sous le bâton, laps sur la ligne d'en dessous, entre deux bâtons */}
-              {/* heures en quinconce : une sur deux sur une 2e ligne, reliée au bâton par un trait */}
-              {i % 2 === 1 && <line className="hr-l" x1={p.cx} x2={p.cx} y1={base + 2} y2={base + 19} />}
-              <text className="axis hr-t" x={p.cx} y={base + (i % 2 ? 30 : 14)} textAnchor="middle">{hhmm(p.r.ts)}</text>
-              {prev && p.r.lapsMin != null && gap > 22 && (
-                <text className="axis laps-t" x={(prev.cx + p.cx) / 2} y={base + 50} textAnchor="middle">{fmtLaps(p.r.lapsMin)}</text>
-              )}
-              {(() => {
-                // Sein en mauve : hauteur sur sa propre échelle (30 min = 60 % du graphe), à côté du biberon s'il y en a un.
-                const bm = p.r.breastMin || 0
-                const both = bm > 0 && p.v > 0
-                const onlyBreast = bm > 0 && p.v === 0 && !p.open
-                const dim = hot != null && hot !== i ? ' dim' : ''
-                const bx = both ? p.cx - bw / 2 - 1 : p.cx
-                const sy = base - (Math.min(bm, 30) / 30) * 0.6 * (base - top)
-                const sx = both ? p.cx + bw / 2 + 1 : p.cx
-                return (
-                  <>
-                    {!onlyBreast && (
-                      <>
-                        {p.w > 0 && (
-                          <rect className={`bar waste${dim}`} x={bx - bw / 2} y={y(p.v + p.w)} width={bw} height={y(p.v) - y(p.v + p.w) + (p.v > 0 ? 3 : 0)} rx={3} />
-                        )}
-                        {p.v > 0 || p.open ? (
-                          <rect className={`bar${p.open ? ' open' : ''}${dim}`} x={bx - bw / 2} y={y(p.v)} width={bw} height={Math.max(1, base - y(p.v))} rx={3} />
-                        ) : null}
-                        <text className="lbl" x={bx} y={y(p.v + p.w) - 5} textAnchor="middle">{p.v}</text>
-                      </>
-                    )}
-                    {bm > 0 && (
-                      <>
-                        <rect className={`bar breast${dim}`} x={sx - bw / 2} y={sy} width={bw} height={Math.max(1, base - sy)} rx={3} />
-                        <text className="lbl breast-t" x={sx} y={sy - 5} textAnchor="middle">{bm}'</text>
-                      </>
-                    )}
-                  </>
-                )
-              })()}
+            <g key={i} onPointerDown={() => (setHot(i), show(cx, y(v + it.w), it.tip))}>
+              {it.w > 0 && <rect className={`bar waste${dim}`} x={cx - bw / 2} y={y(v + it.w)} width={bw} height={y(v) - y(v + it.w) + 3} rx={3} />}
+              <rect className={`bar${cls}${dim}`} x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(1, base - y(v))} rx={3} />
+              <text className={`lbl${it.kind === 'sein' ? ' breast-t' : ''}`} x={cx} y={y(v + it.w) - 4} textAnchor="middle">{it.kind === 'sein' ? `${it.v}'` : it.v}</text>
+              <text className="axis hr-t" transform={`translate(${cx + 3.5},${base + 6}) rotate(-90)`} textAnchor="end">{hhmm(it.r.ts)}</text>
+              <rect x={cx - cw / 2} y={0} width={cw} height={H} fill="transparent" />
             </g>
           )
         })}
         <line className="gridl" x1={PL} x2={W - PR} y1={base} y2={base} />
-        {bars.length === 0 && (
-          <text className="axis" x={(W + PL) / 2} y={(top + base) / 2} textAnchor="middle">Aucun biberon enregistré</text>
+      </svg>
+      {tip && <div className="tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
+    </div>
+  )
+}
+
+/** B · Frise verticale : une ligne par prise, de haut en bas, espacée selon le temps réel (laps dans les grands écarts). */
+function FriseView({ items }: { items: Item[] }) {
+  const X0 = 50
+  const maxW = W - X0 - 52
+  const max = scaleOf(items)
+  const rowH = 19
+  let yy = 4
+  const rows = items.map((it, i) => {
+    const prev = items[i - 1]
+    const gapH = prev ? it.h - prev.h : 0
+    const gap = prev ? Math.max(3, Math.min(30, gapH * 9)) : 0
+    const laps = prev && gapH >= 1.5 ? { y: yy, h: gap, text: fmtLaps(gapH * 60) } : null
+    yy += gap
+    const row = { it, y: yy, laps, sameTime: !!prev && prev.r.id === it.r.id }
+    yy += rowH
+    return row
+  })
+  const H = yy + 4
+  return (
+    <div className="chart-box">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Prises du jour en frise">
+        {rows.map(({ it, y, laps, sameTime }, i) => {
+          const len = it.kind === 'sein' ? (seinH(it.v, max) / max) * maxW : (it.v / max) * maxW
+          const wl = (it.w / max) * maxW
+          const cls = it.kind === 'sein' ? ' breast' : it.open ? ' open' : ''
+          return (
+            <g key={i}>
+              {laps && (
+                <>
+                  <line className="gridl" x1={X0} x2={X0} y1={laps.y} y2={laps.y + laps.h} strokeDasharray="2 3" />
+                  <text className="axis laps-t" x={X0 - 8} y={laps.y + laps.h / 2 + 3.5} textAnchor="end">⏱ {laps.text}</text>
+                </>
+              )}
+              {!sameTime && <text className="axis fr-t" x={X0 - 8} y={y + 13} textAnchor="end">{hhmm(it.r.ts)}</text>}
+              <rect className={`bar${cls}`} x={X0} y={y + 3} width={Math.max(3, len)} height={13} rx={4} />
+              {wl > 0 && <rect className="bar waste" x={X0 + len - 3} y={y + 3} width={wl + 3} height={13} rx={4} />}
+              <text className={`lbl${it.kind === 'sein' ? ' breast-t' : ''}`} x={X0 + len + wl + 6} y={y + 14}>
+                {it.kind === 'sein' ? `${it.v}'` : `${it.v} ml${it.open ? ' prép.' : ''}`}
+                {it.w > 0 && <tspan className="waste-t"> +{it.w}</tspan>}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+    </div>
+  )
+}
+
+/** C · Axe des heures 0-24 h : biberons en bâtons à leur heure, sein dans un couloir à sa vraie durée. */
+function AxeView({ items, nowH }: { items: Item[]; nowH: number | null }) {
+  const { ref, tip, show, hide } = useTip()
+  const [hot, setHot] = useState<number | null>(null)
+  const top = 18
+  const base = 118
+  const lane = base + 16
+  const H = lane + 62
+  const max = scaleOf(items)
+  const x = (h: number) => PL + (h / 24) * (W - PL - PR - 6)
+  const y = (v: number) => base - (v / max) * (base - top)
+  const bib = items.filter((i) => i.kind === 'bib')
+  const sein = items.filter((i) => i.kind === 'sein')
+  // Étiquettes du sein trop proches : alternées sur deux lignes.
+  let lastX = -99
+  let row = 0
+  const seinLbl = sein.map((it) => {
+    const cx = x(it.h) + Math.max(4, (it.v / 60) * ((W - PL - PR) / 24)) / 2
+    row = cx - lastX < 18 ? 1 - row : 0
+    lastX = cx
+    return { cx, row }
+  })
+  let lastB = -99
+  let rowB = 0
+  return (
+    <div className="chart-box" ref={ref} onPointerLeave={() => (hide(), setHot(null))}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Prises du jour sur l'axe des heures">
+        {ticksFor(max).map((t) => (
+          <g key={t}>
+            <line className="gridl" x1={PL} x2={W - PR} y1={y(t)} y2={y(t)} />
+            <text className="axis" x={PL - 6} y={y(t) + 3.5} textAnchor="end">{Math.round(t)}</text>
+          </g>
+        ))}
+        {nowH != null && <line className="now" x1={x(nowH)} x2={x(nowH)} y1={top} y2={lane + 20} />}
+        {bib.map((it, i) => {
+          const cx = x(it.h)
+          const dim = hot != null && hot !== i ? ' dim' : ''
+          rowB = cx - lastB < 16 ? 1 - rowB : 0
+          lastB = cx
+          return (
+            <g key={i} onPointerDown={() => (setHot(i), show(cx, y(it.v + it.w), it.tip))}>
+              {it.w > 0 && <rect className={`bar waste${dim}`} x={cx - 5} y={y(it.v + it.w)} width={10} height={y(it.v) - y(it.v + it.w) + 3} rx={3} />}
+              <rect className={`bar${it.open ? ' open' : ''}${dim}`} x={cx - 5} y={y(it.v)} width={10} height={Math.max(1, base - y(it.v))} rx={3} />
+              <text className="lbl" x={cx} y={y(it.v + it.w) - 4 - rowB * 11} textAnchor="middle">{it.v}</text>
+              <rect x={cx - 8} y={0} width={16} height={base} fill="transparent" />
+            </g>
+          )
+        })}
+        <line className="gridl" x1={PL} x2={W - PR} y1={base} y2={base} />
+        {sein.length > 0 && (
+          <>
+            <text className="breast-t lane-t" x={PL} y={lane - 3}>SEIN</text>
+            <rect className="lane" x={PL} y={lane + 2} width={W - PL - PR} height={16} rx={4} />
+          </>
         )}
-        <rect x={PL} y={0} width={W - PL - PR} height={base} fill="transparent" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={leave} />
+        {sein.map((it, i) => {
+          const x0 = x(it.h)
+          const w = Math.max(4, (it.v / 60) * ((W - PL - PR) / 24))
+          return (
+            <g key={i} onPointerDown={() => show(x0 + w / 2, lane, it.tip)}>
+              <rect className="bar breast" x={x0} y={lane + 4} width={w} height={12} rx={3} />
+              <text className="lbl breast-t" x={seinLbl[i].cx} y={lane + 30 + seinLbl[i].row * 11} textAnchor="middle">{it.v}'</text>
+              <rect x={x0 - 4} y={lane} width={w + 8} height={40} fill="transparent" />
+            </g>
+          )
+        })}
+        {[0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => (
+          <g key={h}>
+            <line className="hour-t" x1={x(h)} x2={x(h)} y1={base} y2={base + 4} />
+            <text className="axis" x={x(h)} y={H - 4} textAnchor="middle">{String(h % 24).padStart(2, '0')}h</text>
+          </g>
+        ))}
       </svg>
       {tip && <div className="tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
     </div>

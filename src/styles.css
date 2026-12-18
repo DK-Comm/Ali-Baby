@@ -506,3 +506,13 @@ a.btn { text-align: center; text-decoration: none; display: inline-block; }
 .g-date { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
 .g-date input { flex: 1; min-width: 130px; padding: 7px 9px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
 .feed.measure { cursor: pointer; }
+
+/* Consommation du jour : 3 vues */
+.chart-views { margin: 6px 0 8px; }
+.chart-views button { padding: 6px 4px; font-size: 13px; }
+.chart-box { position: relative; }
+.chart-empty { padding: 30px 0; text-align: center; }
+.chart .fr-t { fill: var(--text); font-size: 11.5px; font-weight: 600; }
+.chart .waste-t { fill: #e0483e; font-size: 10.5px; }
+.chart .lane { fill: #9b6bd6; opacity: 0.12; }
+.chart .lane-t { font-size: 9.5px; font-weight: 700; }

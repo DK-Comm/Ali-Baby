@@ -2,7 +2,7 @@ import { AlarmWarning } from './AlarmCheck'
 import { bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
-import { saveSettings, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
+import { saveSettings, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
 
@@ -322,7 +322,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
       node: (
         <>
         <h2>Consommation du jour</h2>
-        <DayChart rows={rows} target={reco} nowH={now.getHours() + now.getMinutes() / 60} />
+        <DayChart rows={rows} target={reco} nowH={now.getHours() + now.getMinutes() / 60} view={s.chartView} onView={setChartView} />
         </>
       ),
     },

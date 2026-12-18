@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { addDays, dayKey, dayStart, dayTotals, Feed, fmtDuration, hhmm, isOpen, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
-import { State, setStatsOrder } from '../store'
+import { State, setChartView, setStatsOrder } from '../store'
 import { SortableCards } from './SortableCards'
 import { BarChart, BarItem, DayChart } from './Charts'
 
@@ -108,7 +108,7 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
             <b>{dayStart(day).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>
             <button className="btn" aria-label="Jour suivant" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>›</button>
           </div>
-          <DayChart rows={rowsForDay(sorted, day, s.settings.intervalMin)} target={recommendedMl(s.settings, dayStart(day))} nowH={day === today ? now.getHours() + now.getMinutes() / 60 : null} />
+          <DayChart rows={rowsForDay(sorted, day, s.settings.intervalMin)} target={recommendedMl(s.settings, dayStart(day))} nowH={day === today ? now.getHours() + now.getMinutes() / 60 : null} view={s.chartView} onView={setChartView} />
           <div className="legend"><span><i />cumul bu</span><span><i className="dash" />dose recommandée</span></div>
               </>
             ) : (

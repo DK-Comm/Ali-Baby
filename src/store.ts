@@ -26,6 +26,7 @@ export interface State {
   dockOpen: boolean // bandeau biberon déplié ou replié — propre à ce téléphone
   homeOrder: string[] // ordre des cartes de l'accueil — propre à ce téléphone
   theme: 'auto' | 'light' | 'dark' // propre à ce téléphone
+  chartView: ChartView // vue du graphe « Consommation du jour » — propre à ce téléphone
   sync: SyncState
 }
 
@@ -52,6 +53,7 @@ const load = (): State => {
     dockOpen: true,
     homeOrder: [],
     theme: 'auto',
+    chartView: 'frise',
     sync: { status: 'idle', lastAt: null, error: null },
   }
   try {
@@ -159,6 +161,9 @@ export const setDockOpen = (open: boolean) => set({ dockOpen: open })
 export const setHomeOrder = (order: string[]) => set({ homeOrder: order })
 
 /** Bascule clair / sombre à partir du thème réellement affiché. */
+export const setChartView = (v: ChartView) => set({ chartView: v })
+export type ChartView = 'cols' | 'frise' | 'axe'
+
 export const toggleTheme = () => {
   const dark = state.theme === 'dark' || (state.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
   set({ theme: dark ? 'light' : 'dark' })
