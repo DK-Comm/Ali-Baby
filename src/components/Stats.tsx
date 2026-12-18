@@ -183,6 +183,7 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
   return (
     <div className="page">
       <div className="topbar"><h1>Statistiques</h1></div>
+      <div className="stats-head">
       <div className="seg" role="tablist">
         {RANGES.map((r) => (
           <button key={r.id} role="tab" aria-selected={range === r.id} className={range === r.id ? 'on' : ''} onClick={() => pick(r.id)}>{r.label}</button>
@@ -208,6 +209,8 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
           <button className="step" aria-label={range === 'semaine' ? 'Semaine suivante' : 'Mois suivant'} disabled={off === 0} onClick={() => setOff(off - 1)}>›</button>
         </div>
       )}
+
+      </div>
 
       <SortableCards
         order={withCharts(s.statsOrder)}
