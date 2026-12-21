@@ -197,7 +197,7 @@ function ColsView({ items, fixed }: { items: Item[]; fixed?: number }) {
   )
 }
 
-/** B · Frise verticale : une ligne par prise, de haut en bas, espacée selon le temps réel (laps dans les grands écarts). */
+/** B · Frise verticale : une ligne par prise, de haut en bas, espacée selon le temps réel (laps entre chaque prise). */
 function FriseView({ items, fixed }: { items: Item[]; fixed?: number }) {
   const X0 = 50
   const maxW = W - X0 - 52
@@ -206,11 +206,13 @@ function FriseView({ items, fixed }: { items: Item[]; fixed?: number }) {
   let yy = 4
   const rows = items.map((it, i) => {
     const prev = items[i - 1]
-    const gapH = prev ? it.h - prev.h : 0
-    const gap = prev ? Math.max(3, Math.min(30, gapH * 9)) : 0
-    const laps = prev && gapH >= 1.5 ? { y: yy, h: gap, text: fmtLaps(gapH * 60) } : null
+    const same = !!prev && prev.r.id === it.r.id
+    const gapMin = prev ? Math.round((new Date(it.r.ts).getTime() - new Date(prev.r.ts).getTime()) / 60000) : 0
+    // Un laps entre chaque prise de la carte (place minimale pour l'écrire), espacé selon le temps réel.
+    const gap = !prev ? 0 : same ? 3 : Math.max(15, Math.min(30, (gapMin / 60) * 9))
+    const laps = prev && !same && gapMin > 0 ? { y: yy, h: gap, text: fmtLaps(gapMin) } : null
     yy += gap
-    const row = { it, y: yy, laps, sameTime: !!prev && prev.r.id === it.r.id }
+    const row = { it, y: yy, laps, sameTime: same }
     yy += rowH
     return row
   })
