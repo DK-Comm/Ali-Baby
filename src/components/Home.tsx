@@ -2,7 +2,7 @@ import { AlarmWarning } from './AlarmCheck'
 import { bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, fmtMl, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
-import { saveSettings, setAlarmOpen, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
+import { saveSettings, setAlarmOpen, setListOpen, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
 
@@ -336,11 +336,14 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
       title: 'Biberons du jour',
       node: (
         <>
-        <div className="row between">
+        <button type="button" className="list-head" aria-expanded={s.listOpen} onClick={() => setListOpen(!s.listOpen)}>
           <h2>Biberons du jour</h2>
-          <span className="tag" style={{ marginBottom: 8 }}>{vitD ? 'Vit. D donnée ✓' : 'Vit. D à donner'}</span>
-        </div>
-        {rows.length ? <FeedList rows={rows} onEdit={onEdit} /> : <div className="muted">Rien pour l’instant aujourd’hui.</div>}
+          <span className="tag">{vitD ? 'Vit. D donnée ✓' : 'Vit. D à donner'}</span>
+          <svg className="nx-chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        {!s.listOpen ? (
+          <div className="muted list-sum">{rows.length ? `${rows.length} session${rows.length > 1 ? 's' : ''} · ${fmtMl(total)} bus` : 'Rien pour l’instant aujourd’hui.'}</div>
+        ) : rows.length ? <FeedList rows={rows} onEdit={onEdit} /> : <div className="muted">Rien pour l’instant aujourd’hui.</div>}
         </>
       ),
     },
