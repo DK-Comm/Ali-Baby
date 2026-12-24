@@ -308,11 +308,37 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
   )
 }
 
+/** Une colonne du livre ≈ 47 % de la largeur de la page : ce zoom la met à la largeur de l'écran. */
+const COL_ZOOM = 2.05
+
 function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at: number) => void; onClose: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
-  const [zoom, setZoom] = useState(1)
+  // Portrait : une colonne du livre (la page en a deux) à la largeur de l'écran ; paysage : la page entière.
+  const portrait = () => window.innerHeight > window.innerWidth
+  const [colMode, setColMode] = useState(() => localStorage.getItem('alibaby.guideCol') !== '0' && portrait())
+  const [extra, setExtra] = useState(1)
+  const zoom = (colMode ? COL_ZOOM : 1) * extra
+  const [side, setSide] = useState<0 | 1>(0)
   const [err, setErr] = useState('')
+  const toggleCol = () => {
+    localStorage.setItem('alibaby.guideCol', colMode ? '0' : '1')
+    setColMode(!colMode)
+    setExtra(1)
+  }
+  // Va à la colonne gauche / droite (glisser marche aussi, avec arrêt sur chaque colonne).
+  const goSide = (k: 0 | 1) => {
+    const el = box.current
+    if (!el) return
+    el.scrollTo({ left: k ? el.scrollWidth - el.clientWidth : 0, behavior: 'smooth' })
+  }
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const on = () => setSide(el.scrollLeft > (el.scrollWidth - el.clientWidth) / 2 ? 1 : 0)
+    el.addEventListener('scroll', on, { passive: true })
+    return () => el.removeEventListener('scroll', on)
+  }, [])
   const p = book.pages[at]
   useEffect(() => {
     let task: { cancel: () => void } | null = null
@@ -321,7 +347,9 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
       try {
         const doc = await getDoc()
         if (dead || !canvas.current || !box.current) return
-        task = await renderPage(doc, at + 1, canvas.current, Math.max(200, box.current.clientWidth - 2) * zoom)
+        task = await renderPage(doc, at + 1, canvas.current, Math.max(200, box.current.clientWidth) * zoom)
+        // Nouvelle page : on repart en haut de la colonne de gauche.
+        box.current?.scrollTo({ left: 0, top: 0 })
       } catch (e) {
         if (!dead) setErr(e instanceof Error ? e.message : String(e))
       }
@@ -334,6 +362,7 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
   const prev = at > 0 ? book.pages[at - 1] : null
   const next = at < book.pages.length - 1 ? book.pages[at + 1] : null
   const label = (pg: typeof p | null, i: number) => (pg?.n != null ? `p. ${pg.n}` : `page ${i + 1}`)
+  const short = (pg: typeof p | null, i: number) => (pg?.n != null ? `${pg.n}` : `${i + 1}`)
   return (
     <div className="page guide g-view">
       <div className="g-vh">
@@ -341,17 +370,27 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
         <b>{label(p, at)}</b>
         <span className="muted g-sm g-vt">{p.title || p.chapter}</span>
       </div>
-      <div className="g-canvas" ref={box}>
-        <canvas ref={canvas} />
+      <div className={`g-canvas${colMode ? ' cols' : ''}`} ref={box}>
+        <div className="g-sheet">
+          <canvas ref={canvas} />
+          {colMode && <><i className="g-snap l" /><i className="g-snap r" /></>}
+        </div>
         {err && <div className="g-err">{err}</div>}
       </div>
       <div className="g-pnav">
-        <button disabled={!prev} onClick={() => onAt(at - 1)}>‹ {prev ? label(prev, at - 1) : ''}</button>
+        <button disabled={!prev} aria-label="Page précédente" onClick={() => onAt(at - 1)}>‹ {prev ? short(prev, at - 1) : ''}</button>
         <div className="g-zoom">
-          <button aria-label="Dézoomer" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.6))}>−</button>
-          <button aria-label="Zoomer" disabled={zoom >= 2.8} onClick={() => setZoom((z) => Math.min(2.8, z + 0.6))}>+</button>
+          {colMode && (
+            <span className="g-cols" role="group" aria-label="Colonne">
+              <button className={side === 0 ? 'on' : ''} onClick={() => goSide(0)} aria-label="Colonne de gauche">◧</button>
+              <button className={side === 1 ? 'on' : ''} onClick={() => goSide(1)} aria-label="Colonne de droite">◨</button>
+            </span>
+          )}
+          <button className="g-mode" onClick={toggleCol} aria-label={colMode ? 'Voir la page entière' : 'Lire colonne par colonne'}>{colMode ? 'Page' : 'Colonne'}</button>
+          <button aria-label="Dézoomer" disabled={extra <= 1} onClick={() => setExtra((z) => Math.max(1, +(z - 0.25).toFixed(2)))}>−</button>
+          <button aria-label="Zoomer" disabled={zoom >= 3.2} onClick={() => setExtra((z) => +(z + 0.25).toFixed(2))}>+</button>
         </div>
-        <button disabled={!next} onClick={() => onAt(at + 1)}>{next ? label(next, at + 1) : ''} ›</button>
+        <button disabled={!next} aria-label="Page suivante" onClick={() => onAt(at + 1)}>{next ? short(next, at + 1) : ''} ›</button>
       </div>
     </div>
   )

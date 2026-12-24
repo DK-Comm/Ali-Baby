@@ -2,7 +2,7 @@ import { AlarmWarning } from './AlarmCheck'
 import { bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, fmtMl, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useEffect, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
-import { saveSettings, setAlarmOpen, setListOpen, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
+import { saveSettings, setAlarmOpen, setListOpen, setUpcomingOpen, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
 
@@ -66,7 +66,7 @@ const SmallBell = () => (
  * Biberons à venir (18 h) : heure, quantité estimée, heure d'alarme, et qui le donne.
  * Un prénom choisi : seul son téléphone sonne pour ce biberon. Aucun : les deux.
  */
-function Upcoming({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date }) {
+function Upcoming({ s, sorted, now, folded }: { s: State; sorted: Feed[]; now: Date; folded?: boolean }) {
   const slots = slotTimes(sorted, s.settings.intervalMin)
   if (!slots.length) return <div className="muted">Après le premier biberon enregistré.</div>
   const who = dutyList(sorted, s.settings.duty)
@@ -78,6 +78,14 @@ function Upcoming({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date }) {
   const diff = Math.round((slots[0].getTime() - now.getTime()) / 60000)
   const hours = Math.round((slots[slots.length - 1].getTime() - new Date(last.ts).getTime()) / 3600000)
   const color = (n: string) => (names.findIndex((x) => sameName(x, n)) === 1 ? 'b' : 'a')
+  if (folded) {
+    const giver = who[0] ?? ''
+    return (
+      <div className="muted list-sum">
+        {hhmm(slots[0].toISOString())} · ≈ {mls[0]} ml{giver ? ` · ${giver}` : ''} — puis {slots.slice(1, 4).map((t) => hhmm(t.toISOString())).join(', ')} · ≈ {fmtMl(total)} sur {hours} h
+      </div>
+    )
+  }
   return (
     <>
       <div className="muted up-sub">
@@ -304,8 +312,11 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
       title: 'Biberons à venir',
       node: (
         <>
-          <h2>Biberons à venir</h2>
-          <Upcoming s={s} sorted={sorted} now={now} />
+          <button type="button" className="list-head" aria-expanded={s.upcomingOpen !== false} onClick={() => setUpcomingOpen(s.upcomingOpen === false)}>
+            <h2>Biberons à venir</h2>
+            <svg className="nx-chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <Upcoming s={s} sorted={sorted} now={now} folded={s.upcomingOpen === false} />
         </>
       ),
     },

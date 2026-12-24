@@ -966,3 +966,23 @@ button.list-head h2 { flex: 1; margin: 0; }
 .vs-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: #8fc1ff; animation: vs-bar 3s linear forwards; }
 @keyframes vs-bar { from { width: 100%; } to { width: 0; } }
 .vs-said { text-align: center; color: var(--text-2); font-size: 13.5px; }
+
+/* Guide : page ajustée à l'écran, colonne par colonne en portrait */
+.g-view { min-height: 100%; }
+.g-canvas { max-height: none; height: calc(100dvh - env(safe-area-inset-top) - 170px); overscroll-behavior: contain; }
+.g-sheet { position: relative; width: max-content; }
+.g-canvas.cols { scroll-snap-type: x proximity; }
+.g-snap { position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; pointer-events: none; }
+.g-snap.l { left: 0; }
+.g-snap.r { left: 49%; }
+.g-zoom { align-items: center; }
+.g-mode { width: auto !important; padding: 0 12px; border-radius: 999px !important; font-size: 13px !important; font-weight: 700; }
+.g-cols { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.g-cols button { width: 38px !important; height: 38px !important; border: 0 !important; border-radius: 0 !important; font-size: 17px !important; background: var(--surface); color: var(--text-2); }
+.g-cols button.on { background: var(--accent); color: var(--accent-ink); }
+.g-pnav { gap: 4px; }
+.g-pnav > button { min-width: 0; font-size: 14.5px; padding: 8px 2px; white-space: nowrap; }
+.g-zoom { gap: 5px; }
+.g-zoom button { width: 36px; height: 36px; }
+.g-cols button { width: 34px !important; height: 34px !important; }
+.g-mode { padding: 0 10px; height: 36px; }
