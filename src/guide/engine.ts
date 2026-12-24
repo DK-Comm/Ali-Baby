@@ -6,6 +6,8 @@
 export type RawItem = [string, number, number, number, number]
 export interface RawPage { items: RawItem[] }
 
+export const BOOK_VERSION = 2
+
 export interface BookPage {
   /** Numéro imprimé sur la page (null : pas de numéro, ex. couverture). */
   n: number | null
@@ -23,6 +25,8 @@ export interface IndexEntry {
   see: string[]
 }
 export interface Book {
+  /** Version du format : un livre lu par une version plus ancienne est relu depuis le PDF gardé sur le téléphone. */
+  v?: number
   title: string
   pages: BookPage[]
   /** Numéro imprimé = numéro dans le PDF − offset. */
@@ -124,7 +128,14 @@ export const SYNONYMS: Record<string, string[]> = {
 /* Pages                                                               */
 /* ------------------------------------------------------------------ */
 
-const clean = (s: string) => s.replace(/[\u2010-\u2015]/g, '-').replace(/\s+/g, ' ').trim()
+// Points de conduite des sommaires et glyphes sans équivalent texte (affichés « � ») : remplacés par « … ».
+const clean = (s: string) =>
+  s
+    .replace(/[\u2010-\u2015]/g, '-')
+    .replace(/\s*[\uFFFD\uE000-\uF8FF]+\s*/g, ' … ')
+    .replace(/(?:\s*\.){4,}\s*/g, ' … ')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 /** Colonnes d'une page : marges gauches où commencent beaucoup de morceaux de texte. */
 const columnBases = (items: RawItem[]): number[] => {
@@ -179,7 +190,8 @@ export const buildBook = (raw: RawPage[], title = 'Livre'): Book => {
   })
   const offset = [...votes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0
   const pages: BookPage[] = raw.map((p, i) => {
-    const side = p.items.filter((it) => it[4] && it[0].trim() && it[3] >= 12).map((it) => clean(it[0]))
+    // Onglet de chapitre sur le côté (police moyenne) ; les grandes lettres des pages d'ouverture sont ignorées.
+    const side = p.items.filter((it) => it[4] && it[0].trim() && it[3] >= 12 && it[3] <= 16).map((it) => clean(it[0]))
     const lines = toLines(p.items)
     const body = lines.filter((l) => !(/^\d{1,4}$/.test(l.s) && l.h <= 11))
     const big = [...body].sort((a, b) => b.h - a.h)[0]
@@ -187,7 +199,7 @@ export const buildBook = (raw: RawPage[], title = 'Livre'): Book => {
     const n = i + 1 - offset
     return { n: n >= 1 ? n : null, isIndex: isIndexPage(p) || undefined, title: titleLine, chapter: side.filter((s) => s.length > 2).slice(-1)[0] ?? '', text: body.map((l) => l.s).join('\n') }
   })
-  return { title, pages, offset, index: parseIndex(raw) }
+  return { v: BOOK_VERSION, title, pages, offset, index: parseIndex(raw) }
 }
 
 /* ------------------------------------------------------------------ */
@@ -275,6 +287,8 @@ export interface Searcher {
   titleToks: string[][]
   vocab: Map<string, Map<number, number>>
   byPrinted: Map<number, number>
+  /** Pages de sommaire (lignes « titre … page ») : moins bien classées que le texte. */
+  toc: boolean[]
 }
 
 export const makeSearcher = (book: Book): Searcher => {
@@ -290,7 +304,11 @@ export const makeSearcher = (book: Book): Searcher => {
   })
   const byPrinted = new Map<number, number>()
   book.pages.forEach((p, i) => p.n != null && byPrinted.set(p.n, i))
-  return { book, toks, titleToks, vocab, byPrinted }
+  const toc = book.pages.map((p) => {
+    const ls = p.text.split('\n')
+    return ls.length > 4 && ls.filter((l) => /…\s*\d{1,4}$/.test(l)).length / ls.length > 0.4
+  })
+  return { book, toks, titleToks, vocab, byPrinted, toc }
 }
 
 export interface Hit {
@@ -362,7 +380,7 @@ export const search = (S: Searcher, q: string, limit = 8): Result => {
   // Bonus : pages couvrant plusieurs mots de la question, pages citées par l'index.
   for (const [i, v] of score) {
     const cover = qStems.filter((st) => S.toks[i].some((t) => matches(t, st))).length
-    score.set(i, v * (1 + 0.6 * Math.max(0, cover - 1)) + (idxPages.has(i) ? 4 : 0))
+    score.set(i, v * (1 + 0.6 * Math.max(0, cover - 1)) * (S.toc[i] ? 0.35 : 1) + (idxPages.has(i) ? 4 : 0))
   }
   for (const i of idxPages) if (!score.has(i)) score.set(i, 4)
   const isIndex = (i: number) => !!S.book.pages[i].isIndex

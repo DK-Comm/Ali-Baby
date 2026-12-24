@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ageDays } from '../model'
 import { dictate } from '../speech'
 import type { State } from '../store'
-import { Book, buildBook, highlight, makeSearcher, Result, search, Searcher, suggestions } from './engine'
+import { Book, BOOK_VERSION, buildBook, highlight, makeSearcher, Result, search, Searcher, suggestions } from './engine'
 import { extractPages, openPdf, PdfDoc, renderPage } from './pdf'
 import { kvDel, kvGet, kvSet } from './storage'
 
@@ -21,9 +21,25 @@ type Phase = { k: 'load' } | { k: 'empty'; error?: string } | { k: 'import'; don
 export function Guide({ s }: { s: State }) {
   const [phase, setPhase] = useState<Phase>({ k: 'load' })
   useEffect(() => {
-    kvGet<Book>('book')
-      .then((b) => setPhase(b ? { k: 'ready', book: b } : { k: 'empty' }))
-      .catch(() => setPhase({ k: 'empty' }))
+    void (async () => {
+      try {
+        const b = await kvGet<Book>('book')
+        if (!b) return setPhase({ k: 'empty' })
+        if ((b.v ?? 1) >= BOOK_VERSION) return setPhase({ k: 'ready', book: b })
+        // Livre lu par une version précédente : relu depuis le PDF gardé sur le téléphone.
+        const buf = await kvGet<ArrayBuffer>('pdf')
+        if (!buf) return setPhase({ k: 'ready', book: b })
+        setPhase({ k: 'import', done: 0, total: 0 })
+        const doc = await openPdf(buf)
+        const raw = await extractPages(doc, (done, total) => setPhase({ k: 'import', done, total }))
+        const book = buildBook(raw, b.title)
+        await kvSet('book', book)
+        docCache = Promise.resolve(doc)
+        setPhase({ k: 'ready', book })
+      } catch {
+        setPhase({ k: 'empty' })
+      }
+    })()
   }, [])
 
   const importFile = async (file: File) => {
