@@ -1,3 +1,4 @@
+import { closeTop } from './backStack'
 import { DiaperQuick, openDiaper } from './diaper/Diapers'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
@@ -115,12 +116,15 @@ export default function App() {
   // Geste / bouton « retour » : ferme la fiche, puis replie le bandeau biberon, sinon met l'appli en arrière-plan.
   const back = useRef<() => boolean>(() => false)
   back.current = () => {
+    // 1) fenêtre ou bulle ouverte  2) bandeau / page interne  3) retour à l'accueil  4) sortie de l'appli
+    if (closeTop()) return true
     if (navBack.current()) return true
     if (editing) setEditing(null)
     else if (tab === 'guide' && guideBack.current()) return true
     else if (tab === 'carnet' && carnetBack.current()) return true
     else if (tab === 'home' && s.dockOpen) setDockOpen(false)
     else if (tab === 'growth' && s.growthDockOpen) setGrowthDockOpen(false)
+    else if (tab !== 'home') setTab('home')
     else return false
     return true
   }

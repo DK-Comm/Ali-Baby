@@ -1,3 +1,4 @@
+import { useBackClose } from '../backStack'
 import { useEffect, useState } from 'react'
 import { deleteDiaper, newDiaper, saveDiaper, State } from '../store'
 import { Feed, hhmm } from '../model'
@@ -12,6 +13,7 @@ const kindOf = (d: Diaper) => (d.pee && d.poo ? 'both' : d.poo ? 'poo' : 'pee')
 
 /** Fiche de la couche : type, détails de la selle, heure. La couche est déjà enregistrée ; chaque appui la met à jour. */
 export function DiaperSheet({ d, onClose }: { d: Diaper; onClose: () => void }) {
+  useBackClose(true, onClose)
   const set = (p: Partial<Diaper>) => saveDiaper({ ...d, ...p })
   const color = COLORS.find((c) => c.id === d.color)
   return (
@@ -193,6 +195,7 @@ export function DiaperQuick({ s, sorted }: { s: State; sorted: Feed[] }) {
     bus.addEventListener('open', on)
     return () => bus.removeEventListener('open', on)
   }, [])
+  useBackClose(open && !id, () => setOpen(false))
   if (!open) return null
   const cur = id ? s.diapers?.[id] : null
   if (cur && !cur.deleted) return <DiaperSheet d={cur} onClose={() => setOpen(false)} />

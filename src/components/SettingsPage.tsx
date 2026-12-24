@@ -1,3 +1,4 @@
+import { useBackClose } from '../backStack'
 import { DEFAULT_DOSE_TABLE, DEFAULT_WARM_TABLE, DoseStep, fmtAgeExact, fmtDur, recommendedMl, warmSec, WarmStep } from '../model'
 import { useEffect, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
@@ -20,6 +21,7 @@ export function SettingsPage({ s }: { s: State }) {
   const sorted = liveFeeds(s.feeds)
   const setSheetUrl = (url: string) => saveSettings({ sheetUrl: url.trim(), sheetKey: st.sheetKey || `${newId()}-${newId()}` })
   const [reset, setReset] = useState<0 | 1 | 2>(0)
+  useBackClose(reset > 0, () => setReset(0))
   const linked = !!s.profile?.token
   const [ghRepo, setGhRepo] = useState(linked ? `${s.profile!.owner}/${s.profile!.repo}` : 'DK-Comm/ali-baby-data')
   const [ghToken, setGhToken] = useState('')

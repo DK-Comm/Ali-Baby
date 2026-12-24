@@ -1,3 +1,4 @@
+import { useBackClose } from '../backStack'
 import { useEffect, useRef, useState } from 'react'
 import { dictate } from '../speech'
 import { actionLabel, parseVoice, VoiceAction } from './parse'
@@ -80,6 +81,7 @@ export function VoiceSheet({ onClose }: { onClose?: () => void }) {
     setStep(null)
     onClose?.()
   }
+  useBackClose(!!step, close)
   if (!step) return null
   const who = getState().profile?.name ?? ''
   return (

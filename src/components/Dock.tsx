@@ -1,3 +1,4 @@
+import { useBackClose } from '../backStack'
 import { COLORS, SIZES, TEXTURES, URINE_COLORS, URINE_SIZES } from '../diaper/model'
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bottle, bottlesOf, breastSecs, dutyNames, EXTRA_ML, sameName, Feed, fmtDur, hhmm, isActive, nextFeedAt, predictNext, stopBreast, tapBreast, warmSec, withBottles, withBreast } from '../model'
@@ -35,6 +36,7 @@ const infoLabel = (i?: { color?: string | null; size?: string | null } | null) =
 
 /** Bulle flottante (appui long sur Selle ou Urine) : couleur, texture, quantité. Chaque touche enregistre. */
 function DetailBubble({ kind, rect, v, onChange, onClose }: { kind: 'stool' | 'urine'; rect: DOMRect; v: Extra; onChange: (p: Partial<Extra>) => void; onClose: () => void }) {
+  useBackClose(true, onClose)
   const stool = kind === 'stool'
   const info = (stool ? v.stoolInfo : v.urineInfo) ?? {}
   const set = (p: Record<string, string | null>) => onChange(stool ? { stoolInfo: { ...v.stoolInfo, ...p } } : { urineInfo: { ...v.urineInfo, ...p } })

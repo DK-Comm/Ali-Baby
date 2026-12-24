@@ -1,3 +1,4 @@
+import { useBackClose } from '../backStack'
 import { DiaperCard } from '../diaper/Diapers'
 import { AlarmWarning } from './AlarmCheck'
 import { lastIntake, bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, fmtMl, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
@@ -258,6 +259,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const otherFirst = !!who[0] && !sameName(who[0], s.profile?.name ?? '')
   const weight = trend(series(liveMeasures(s.measures), 'weightG'))
   const [editing, setEditing] = useState(false)
+  useBackClose(editing, () => setEditing(false))
   const dark = s.theme === 'dark' || (s.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
   const cards: CardDef[] = [
     {

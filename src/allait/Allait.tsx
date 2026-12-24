@@ -1,3 +1,4 @@
+import { useBackClose } from '../backStack'
 import { useEffect, useState } from 'react'
 import { blankFeed, saveFeed, State } from '../store'
 import { MicButton } from '../voice/VoiceSheet'
@@ -20,6 +21,7 @@ const breastTotal = (f: Feed, at = new Date()) => {
 }
 
 function LatchCard({ feed, prevT, onDone }: { feed: Feed; prevT: number | null; onDone: () => void }) {
+  useBackClose(true, onDone)
   const [v, setV] = useState<Partial<Latch>>(() => feed.latch ?? (prevT != null ? { t: prevT } : {}))
   const done = CRIT.every((c) => v[c.k] != null)
   const score = done ? latchScore(v as Latch) : null
