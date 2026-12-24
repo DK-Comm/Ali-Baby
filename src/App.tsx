@@ -1,3 +1,4 @@
+import { DiaperQuick, openDiaper } from './diaper/Diapers'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -190,9 +191,10 @@ export default function App() {
       {(tab === 'home' || editing) && (
         <Dock s={s} sorted={sorted} now={now} onStart={start} open={s.dockOpen} onOpen={setDockOpen} editing={editing} onEditEnd={() => setEditing(null)} />
       )}
+      <DiaperQuick s={s} sorted={sorted} />
       <Nav
         tab={tab}
-        onTab={setTab}
+        onTab={(t) => (t === 'couche' ? openDiaper() : setTab(t))}
         onBottle={() => {
           setTab('home')
           setDockOpen(true)

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 
-export type Tab = 'home' | 'journal' | 'stats' | 'allait' | 'growth' | 'guide' | 'carnet' | 'settings'
+export type Tab = 'home' | 'journal' | 'stats' | 'allait' | 'couche' | 'growth' | 'guide' | 'carnet' | 'settings'
 
 export const SECTIONS: { id: Tab; label: string; icon: string }[] = [
   { id: 'home', label: 'Accueil', icon: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
   { id: 'journal', label: 'Journal', icon: 'M4 5h16M4 12h16M4 19h16' },
   { id: 'stats', label: 'Stats', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
   { id: 'allait', label: 'Allaitement', icon: 'M12 21c-4.4 0-8-3.1-8-7.5C4 8 8 3 12 3s8 5 8 10.5c0 4.4-3.6 7.5-8 7.5zM12 13.5a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2z' },
+  { id: 'couche', label: 'Couche', icon: 'M3 7h18l-2 7a7 7 0 0 1-14 0zM3 7l3 4M21 7l-3 4' },
   { id: 'growth', label: 'Poids', icon: 'M3 17l5-6 4 3 5-8 4 5M3 21h18' },
   { id: 'guide', label: 'Guide', icon: 'M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5zM4 21.5A2.5 2.5 0 0 1 6.5 19H20v3H6.5M8 7h8M8 11h6' },
   { id: 'carnet', label: 'Carnet', icon: 'M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM5 17a2 2 0 0 1 2-2h12M10 7v6M7 10h6' },

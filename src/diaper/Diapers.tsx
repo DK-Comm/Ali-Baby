@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { deleteDiaper, newDiaper, saveDiaper, State } from '../store'
 import { Feed, hhmm } from '../model'
 import { COLORS, Diaper, fmtHours, fmtSince, RELIABLE_N, SIZES, stoolStats, TEXTURES } from './model'
@@ -155,5 +155,47 @@ export function StoolCard({ s, sorted, now }: { s: State; sorted: Feed[]; now: D
         <div className="muted">{st.reliable ? 'Fondée sur les dernières selles notées à l’heure.' : `Fiable à partir de ~${RELIABLE_N} selles notées avec le bouton Couche (${st.timed} pour l’instant).`}</div>
       </div>
     </>
+  )
+}
+
+// ---------- Depuis le cadran : choix rapide, sur n'importe quel écran ----------
+const bus = new EventTarget()
+export const openDiaper = () => bus.dispatchEvent(new Event('open'))
+
+export function DiaperQuick({ s, sorted }: { s: State; sorted: Feed[] }) {
+  const [open, setOpen] = useState(false)
+  const [id, setId] = useState<string | null>(null)
+  useEffect(() => {
+    const on = () => {
+      setId(null)
+      setOpen(true)
+    }
+    bus.addEventListener('open', on)
+    return () => bus.removeEventListener('open', on)
+  }, [])
+  if (!open) return null
+  const cur = id ? s.diapers?.[id] : null
+  if (cur && !cur.deleted) return <DiaperSheet d={cur} onClose={() => setOpen(false)} />
+  const add = (pee: boolean, poo: boolean) => {
+    const d = newDiaper(pee, poo)
+    saveDiaper(d)
+    navigator.vibrate?.(25)
+    setId(d.id)
+  }
+  const now = new Date()
+  const st = stoolStats(Object.values(s.diapers ?? {}), sorted, now)
+  return (
+    <div className="vs-veil" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
+      <div className="vs-sheet dp-sheet" role="dialog" aria-label="Nouvelle couche">
+        <div className="dp-head"><b>Nouvelle couche</b><span className="muted">{hhmm(now.toISOString())}</span></div>
+        <div className="dp-kinds">
+          <button onClick={() => add(true, false)}><i>💧</i>Pipi</button>
+          <button onClick={() => add(false, true)}><i>💩</i>Caca</button>
+          <button onClick={() => add(true, true)}><i>💧💩</i>Les deux</button>
+        </div>
+        <div className="muted dp-sum">{st.last != null ? `Dernière selle il y a ${fmtSince(now.getTime() - st.last)}` : 'Aucune selle notée'} · {st.wetToday} mouillée{st.wetToday > 1 ? 's' : ''} aujourd’hui</div>
+        <button className="btn" onClick={() => setOpen(false)}>Annuler</button>
+      </div>
+    </div>
   )
 }
