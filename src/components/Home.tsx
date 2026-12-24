@@ -3,7 +3,7 @@ import { AlarmWarning } from './AlarmCheck'
 import { lastIntake, bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, fmtMl, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useEffect, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
-import { saveSettings, setAlarmOpen, setListOpen, setUpcomingOpen, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
+import { saveSettings, setAlarmOpen, setListOpen, setUpcomingOpen, setChartOpen, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
 
@@ -366,8 +366,15 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
       title: 'Consommation du jour',
       node: (
         <>
-        <h2>Consommation du jour</h2>
-        <DayChart rows={rows} target={reco} nowH={now.getHours() + now.getMinutes() / 60} view={s.chartView} onView={setChartView} />
+        <button type="button" className="list-head" aria-expanded={s.chartOpen !== false} onClick={() => setChartOpen(s.chartOpen === false)}>
+          <h2>Consommation du jour</h2>
+          <svg className="nx-chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        {s.chartOpen === false ? (
+          <div className="muted list-sum">{rows.length ? `${fmtMl(total)} bus${reco ? ` / ${fmtMl(reco)} recommandés` : ''} · ${rows.length} session${rows.length > 1 ? 's' : ''}` : 'Rien pour l’instant aujourd’hui.'}</div>
+        ) : (
+          <DayChart rows={rows} target={reco} nowH={now.getHours() + now.getMinutes() / 60} view={s.chartView} onView={setChartView} />
+        )}
         </>
       ),
     },

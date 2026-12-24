@@ -35,6 +35,7 @@ export interface State {
   statsOrder: string[] // ordre des cartes de l'onglet Stats — propre à ce téléphone
   listOpen: boolean // carte « Biberons du jour » dépliée — propre à ce téléphone
   upcomingOpen: boolean // carte « Biberons à venir » dépliée — propre à ce téléphone
+  chartOpen: boolean // carte « Consommation du jour » dépliée — propre à ce téléphone
   alarmOpen: boolean // réglages d'alarme dépliés dans la carte Prochain biberon — propre à ce téléphone
   dockOpen: boolean // bandeau biberon déplié ou replié — propre à ce téléphone
   homeOrder: string[] // ordre des cartes de l'accueil — propre à ce téléphone
@@ -72,6 +73,7 @@ const load = (): State => {
     alarmOpen: true,
     listOpen: true,
     upcomingOpen: true,
+    chartOpen: true,
     homeOrder: [],
     navSlots: ['journal', 'stats', 'growth', 'guide'],
     theme: 'auto',
@@ -194,6 +196,7 @@ export const setDockOpen = (open: boolean) => set({ dockOpen: open })
 export const setAlarmOpen = (open: boolean) => set({ alarmOpen: open })
 export const setListOpen = (open: boolean) => set({ listOpen: open })
 export const setUpcomingOpen = (open: boolean) => set({ upcomingOpen: open })
+export const setChartOpen = (open: boolean) => set({ chartOpen: open })
 export const setHomeOrder = (order: string[]) => set({ homeOrder: order })
 export const setNavSlots = (slots: string[]) => set({ navSlots: slots.slice(0, 4) })
 
