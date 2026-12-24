@@ -165,7 +165,7 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
     const at = S.byPrinted.get(n)
     if (at != null) setView(at)
   }
-  if (view != null) return <Viewer book={book} at={view} onAt={setView} onClose={() => setView(null)} />
+  if (view != null) return <Viewer book={book} at={view} onAt={(n) => { localStorage.setItem('alibaby.guideLast', String(n)); setView(n) }} onClose={() => setView(null)} />
 
   const age = ageDays(s.settings.birthDate, new Date())
   const sugg = suggestions(age)
@@ -178,6 +178,7 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
           <div className="sub">{printed} pages · hors ligne</div>
         </div>
       </div>
+      {!q && <Cover book={book} onOpen={setView} />}
       <form
         className="g-search"
         onSubmit={(e) => {
@@ -310,6 +311,41 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
 
 /** Une colonne du livre ≈ 47 % de la largeur de la page : ce zoom la met à la largeur de l'écran. */
 const COL_ZOOM = 2.05
+
+/** Couverture cliquable : ouvre le livre à la première page, pour le feuilleter sans question. */
+function Cover({ book, onOpen }: { book: Book; onOpen: (at: number) => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const last = Number(localStorage.getItem('alibaby.guideLast') ?? '')
+  const lastPage = Number.isFinite(last) && last > 0 ? book.pages[last] : null
+  useEffect(() => {
+    let dead = false
+    void (async () => {
+      try {
+        const doc = await getDoc()
+        if (!dead && canvas.current) await renderPage(doc, 1, canvas.current, 92)
+      } catch {
+        /* couverture indisponible : le bouton reste utilisable */
+      }
+    })()
+    return () => void (dead = true)
+  }, [])
+  return (
+    <div className="g-cover">
+      <button className="g-cover-btn" onClick={() => onOpen(0)} aria-label="Feuilleter le guide depuis la couverture">
+        <canvas ref={canvas} />
+        <span>
+          <b>Feuilleter le guide</b>
+          <small>Depuis la couverture · ‹ › pour tourner les pages</small>
+        </span>
+      </button>
+      {lastPage && (
+        <button className="g-cover-last" onClick={() => onOpen(last)}>
+          Reprendre {lastPage.n != null ? `p. ${lastPage.n}` : 'la lecture'} ›
+        </button>
+      )}
+    </div>
+  )
+}
 
 function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at: number) => void; onClose: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)

@@ -1074,3 +1074,19 @@ button.list-head h2 { flex: 1; margin: 0; }
 /* Poignée de déplacement à gauche du titre : la flèche de pliage garde le coin droit */
 .sort-card .grip { left: 2px; right: auto; top: 9px; width: 28px; }
 .sort-card h2 { padding-left: 20px; }
+
+/* Réglages : sections pliables (pliées par défaut) */
+.settings-page > .fold-card > h2 { display: flex; align-items: center; justify-content: space-between; cursor: pointer; margin: 0; user-select: none; }
+.settings-page > .fold-card > h2::after { content: ''; width: 9px; height: 9px; border-right: 2.2px solid var(--text-2); border-bottom: 2.2px solid var(--text-2); transform: rotate(45deg); margin: -4px 4px 0 0; transition: transform 0.2s; }
+.settings-page > .fold-card.folded > h2::after { transform: rotate(-45deg); margin-top: 0; }
+.settings-page > .fold-card.folded > :not(h2) { display: none !important; }
+.settings-page > .fold-card.folded { padding-top: 14px; padding-bottom: 14px; }
+
+/* Guide : couverture cliquable */
+.g-cover { display: flex; flex-direction: column; gap: 6px; }
+.g-cover-btn { display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; text-align: left; color: var(--text); box-shadow: var(--shadow); }
+.g-cover-btn canvas { width: 92px; min-height: 120px; border-radius: 6px; background: var(--surface-2); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); flex: none; }
+.g-cover-btn span { display: flex; flex-direction: column; gap: 4px; }
+.g-cover-btn b { font-size: 17px; }
+.g-cover-btn small { color: var(--text-2); font-size: 13px; }
+.g-cover-last { align-self: flex-start; color: var(--accent); font-weight: 650; font-size: 14px; padding: 2px 4px; background: none; }

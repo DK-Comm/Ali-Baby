@@ -1,6 +1,6 @@
 import { useBackClose } from '../backStack'
 import { DEFAULT_DOSE_TABLE, DEFAULT_WARM_TABLE, DoseStep, fmtAgeExact, fmtDur, recommendedMl, warmSec, WarmStep } from '../model'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
 import { AlarmCheck } from './AlarmCheck'
 import { UpdateCard } from './UpdateCard'
@@ -47,9 +47,26 @@ export function SettingsPage({ s }: { s: State }) {
   const nMeasures = liveMeasures(s.measures).length
   const lastWeight = [...liveMeasures(s.measures)].reverse().find((m) => m.weightG) ?? null
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0))
+  // Sections pliables : toutes pliées à l'ouverture de Réglages ; un appui sur le titre déplie.
+  const [openSec, setOpenSec] = useState<string[]>([])
+  const pageRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    pageRef.current?.querySelectorAll<HTMLElement>(':scope > .card').forEach((c) => {
+      const t = c.querySelector(':scope > h2')?.textContent ?? ''
+      c.classList.add('fold-card')
+      c.classList.toggle('folded', !openSec.includes(t))
+      c.querySelector(':scope > h2')?.setAttribute('aria-expanded', String(openSec.includes(t)))
+    })
+  })
+  const onFold = (e: React.MouseEvent) => {
+    const h = (e.target as HTMLElement).closest('h2')
+    if (!h || h.parentElement?.parentElement !== pageRef.current) return
+    const t = h.textContent ?? ''
+    setOpenSec((o) => (o.includes(t) ? o.filter((x) => x !== t) : [...o, t]))
+  }
 
   return (
-    <div className="page">
+    <div className="page settings-page" ref={pageRef} onClick={onFold}>
       <div className="topbar"><h1>Réglages</h1></div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
