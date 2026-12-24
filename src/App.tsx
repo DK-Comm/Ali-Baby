@@ -12,6 +12,7 @@ import { Dock } from './components/Dock'
 import { UpdateBanner } from './components/UpdateCard'
 import { Growth } from './growth/Growth'
 import { Guide, guideBack } from './guide/Guide'
+import { CarnetTab, carnetBack } from './carnet/Carnet'
 import { Nav, navBack, Tab } from './components/Nav'
 import { liveMeasures } from './growth/model'
 import { schedulePushSheet } from './sheets'
@@ -105,6 +106,7 @@ export default function App() {
     if (navBack.current()) return true
     if (editing) setEditing(null)
     else if (tab === 'guide' && guideBack.current()) return true
+    else if (tab === 'carnet' && carnetBack.current()) return true
     else if (tab === 'home' && s.dockOpen) setDockOpen(false)
     else if (tab === 'growth' && s.growthDockOpen) setGrowthDockOpen(false)
     else return false
@@ -154,12 +156,12 @@ export default function App() {
       {tab === 'growth' && <Growth s={s} goSettings={() => setTab('settings')} />}
       {tab === 'settings' && <SettingsPage s={s} />}
       {tab === 'guide' && <Guide s={s} />}
+      {tab === 'carnet' && <CarnetTab s={s} onExit={() => setTab('home')} />}
       {(tab === 'home' || editing) && (
         <Dock s={s} sorted={sorted} now={now} onStart={start} open={s.dockOpen} onOpen={setDockOpen} editing={editing} onEditEnd={() => setEditing(null)} />
       )}
       <Nav
         tab={tab}
-        slots={s.navSlots}
         onTab={setTab}
         onBottle={() => {
           setTab('home')

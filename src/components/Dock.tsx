@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bottle, bottlesOf, breastSecs, dutyNames, EXTRA_ML, sameName, Feed, fmtDur, hhmm, isActive, nextFeedAt, predictNext, stopBreast, tapBreast, warmSec, withBottles, withBreast } from '../model'
 import { dictate } from '../speech'
 import { blankFeed, deleteFeed, getState, saveFeed, State } from '../store'
@@ -109,11 +109,21 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
     onPointerUp: (e: React.PointerEvent<HTMLElement>) => up(e.clientY),
     onPointerCancel: () => (y0.current = null),
   }
+  // Hauteur du bandeau publiée pour que le bouton du cadran se pose sur son bord (plus de languette).
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const root = document.documentElement.style
+    const ro = new ResizeObserver(() => root.setProperty('--dock-h', `${el.offsetHeight}px`))
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      root.setProperty('--dock-h', '0px')
+    }
+  }, [])
   return (
-    <div className={`dock col${live ? ' on' : ''}${open ? '' : ' closed'}`}>
-      <button className="dock-tab" aria-expanded={open} aria-label={open ? `Replier le bandeau ${name}` : `Ouvrir le bandeau ${name}`} {...grab}>
-        <span aria-hidden="true">{icon}</span>
-      </button>
+    <div ref={box} className={`dock col${live ? ' on' : ''}${open ? '' : ' closed'}`} aria-label={`Bandeau ${name} ${icon}`}>
       {open ? (
         <>
           <div className="dock-grip" aria-hidden="true" {...grab}><i /></div>
