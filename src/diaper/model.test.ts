@@ -31,3 +31,16 @@ describe('couches', () => {
     expect(fmtSince(28 * 3600000)).toBe('1 j 4 h')
   })
 })
+
+describe('choix multiples', () => {
+  it('ajoute, retire, reste compatible avec une valeur simple', async () => {
+    const { multiToggle, multiHas, multiText } = await import('./model')
+    let v = multiToggle('brun', 'vert')
+    expect(v).toBe('brun,vert')
+    expect(multiHas(v, 'brun')).toBe(true)
+    expect(multiText(v)).toBe('brun + vert')
+    v = multiToggle(v, 'brun')
+    expect(v).toBe('vert')
+    expect(multiToggle(v, 'vert')).toBe(null)
+  })
+})

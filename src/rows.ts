@@ -1,3 +1,4 @@
+import { multiText } from './diaper/model'
 // Tableaux « Journal » (une ligne par biberon) et « Synthèse par jour », communs à l'export xlsx et à Google Sheets.
 import { latchScore, bottlesOf, breastSecs, dayKey, dayTotals, wasteByDay, Feed, hhmm, isOpen, recommendedMl, rowsForDay, Settings } from './model'
 
@@ -55,7 +56,7 @@ export const journalTable = (sorted: Feed[], settings: Settings): Table => {
           first ? r.notes : '',
           r.author,
           first && r.latch ? latchScore(r.latch) : '',
-          first && r.stool && r.stoolInfo ? [r.stoolInfo.color, r.stoolInfo.texture, r.stoolInfo.size].filter(Boolean).join(', ') : '',
+          first && r.stool && r.stoolInfo ? [multiText(r.stoolInfo.color), multiText(r.stoolInfo.texture), r.stoolInfo.size].filter(Boolean).join(', ') : '',
           first && r.urine && r.urineInfo ? [r.urineInfo.color, r.urineInfo.size].filter(Boolean).join(', ') : '',
         ])
       })

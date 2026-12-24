@@ -10,8 +10,8 @@ export interface Diaper {
   ts: string
   pee: boolean
   poo: boolean
-  color?: PooColor | null
-  texture?: PooTexture | null
+  color?: string | null // plusieurs possibles : « brun,vert »
+  texture?: string | null // plusieurs possibles : « molle,granuleuse »
   size?: PooSize | null
   urineColor?: string | null
   urineSize?: string | null
@@ -19,6 +19,16 @@ export interface Diaper {
   updatedAt: string
   deleted?: boolean
 }
+
+/** Choix multiples stockés en texte « a,b » (compatible avec les anciennes valeurs simples). */
+export const multiList = (v?: string | null): string[] => (v ? v.split(',').filter(Boolean) : [])
+export const multiHas = (v: string | null | undefined, id: string) => multiList(v).includes(id)
+export const multiToggle = (v: string | null | undefined, id: string): string | null => {
+  const l = multiList(v)
+  const next = l.includes(id) ? l.filter((x) => x !== id) : [...l, id]
+  return next.length ? next.join(',') : null
+}
+export const multiText = (v?: string | null) => multiList(v).join(' + ')
 
 export const COLORS: { id: PooColor; label: string; css: string; alert?: 'urgent' | 'consult' }[] = [
   { id: 'jaune', label: 'Jaune', css: '#e9c43a' },
@@ -111,7 +121,7 @@ export const diaperTable = (diapers: Diaper[]) => ({
     .map((d) => {
       const t = new Date(d.ts)
       const p = (n: number) => String(n).padStart(2, '0')
-      return [`${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`, `${p(t.getHours())}:${p(t.getMinutes())}`, d.pee, d.poo, d.color ?? '', d.texture ?? '', d.size ?? '', d.urineColor ?? '', d.urineSize ?? '', d.author] as (string | boolean)[]
+      return [`${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`, `${p(t.getHours())}:${p(t.getMinutes())}`, d.pee, d.poo, multiText(d.color), multiText(d.texture), d.size ?? '', d.urineColor ?? '', d.urineSize ?? '', d.author] as (string | boolean)[]
     }),
 })
 

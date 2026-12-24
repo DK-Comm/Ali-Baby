@@ -1,5 +1,5 @@
 import { useBackClose } from '../backStack'
-import { COLORS, SIZES, TEXTURES, URINE_COLORS, URINE_SIZES } from '../diaper/model'
+import { COLORS, multiHas, multiList, multiToggle, SIZES, TEXTURES, URINE_COLORS, URINE_SIZES } from '../diaper/model'
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bottle, bottlesOf, breastSecs, dutyNames, EXTRA_ML, sameName, Feed, fmtDur, hhmm, isActive, nextFeedAt, predictNext, stopBreast, tapBreast, warmSec, withBottles, withBreast } from '../model'
 import { dictate } from '../speech'
@@ -32,7 +32,7 @@ export type Extra = Pick<Feed, 'urine' | 'stool' | 'vitD' | 'navel' | 'notes' | 
 const NO_EXTRA: Extra = { urine: false, stool: false, vitD: false, navel: false, notes: '', tempC: null, stoolInfo: null, urineInfo: null }
 
 const LABELS: Record<string, string> = { jaune: 'jaune', vert: 'vert', brun: 'brun', rouge: 'rouge', noir: 'noir', blanc: 'blanc', claire: 'claire', foncee: 'foncée', rosee: 'rosée' }
-const infoLabel = (i?: { color?: string | null; size?: string | null } | null) => (i?.color ? LABELS[i.color] ?? i.color : i?.size ?? '')
+const infoLabel = (i?: { color?: string | null; size?: string | null } | null) => (i?.color ? multiList(i.color).map((c) => LABELS[c] ?? c).join(' + ') : i?.size ?? '')
 
 /** Bulle flottante (appui long sur Selle ou Urine) : couleur, texture, quantité. Chaque touche enregistre. */
 function DetailBubble({ kind, rect, v, onChange, onClose }: { kind: 'stool' | 'urine'; rect: DOMRect; v: Extra; onChange: (p: Partial<Extra>) => void; onClose: () => void }) {
@@ -43,17 +43,20 @@ function DetailBubble({ kind, rect, v, onChange, onClose }: { kind: 'stool' | 'u
   const pick = (k: string, id: string) => set({ [k]: (info as Record<string, string | null | undefined>)[k] === id ? null : id })
   const colors = stool ? COLORS : URINE_COLORS
   const sizes = stool ? SIZES : URINE_SIZES
-  const col = colors.find((c) => c.id === info.color) as { alert?: unknown } | undefined
+  // Selle : couleur et texture à choix multiples ; urine : une seule couleur.
+  const multi = (k: 'color' | 'texture', id: string) => set({ [k]: multiToggle((info as Record<string, string | null | undefined>)[k], id) })
+  const isOn = (k: 'color' | 'texture', id: string) => (stool ? multiHas((info as Record<string, string | null | undefined>)[k], id) : (info as Record<string, string | null | undefined>)[k] === id)
+  const alerts = colors.filter((c) => isOn('color', c.id)).map((c) => (c as { alert?: unknown }).alert)
   const arrow = Math.min(window.innerWidth - 30, Math.max(20, rect.left + rect.width / 2 - 9))
   return (
     <div className="db-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="db" role="dialog" aria-label={stool ? 'Détail de la selle' : 'Détail de l’urine'} style={{ bottom: window.innerHeight - rect.top + 12 }}>
         <i className="db-arrow" style={{ left: arrow - 10 }} />
         <div className="db-h">{stool ? '💩 Selle' : '💧 Urine'}</div>
-        <div className="dp-lbl">Couleur</div>
+        <div className="dp-lbl">Couleur{stool ? <small className="muted"> · plusieurs possibles</small> : null}</div>
         <div className="db-sw">
           {colors.map((c) => (
-            <button key={c.id} className={info.color === c.id ? 'on' : ''} aria-pressed={info.color === c.id} onClick={() => pick('color', c.id)}>
+            <button key={c.id} className={isOn('color', c.id) ? 'on' : ''} aria-pressed={isOn('color', c.id)} onClick={() => (stool ? multi('color', c.id) : pick('color', c.id))}>
               <i style={{ background: c.css }} />
               {c.label.replace(' / gris', '')}
             </button>
@@ -61,9 +64,9 @@ function DetailBubble({ kind, rect, v, onChange, onClose }: { kind: 'stool' | 'u
         </div>
         {stool && (
           <>
-            <div className="dp-lbl">Texture</div>
+            <div className="dp-lbl">Texture <small className="muted">· plusieurs possibles</small></div>
             <div className="db-chips">
-              {TEXTURES.map((c) => <button key={c.id} className={v.stoolInfo?.texture === c.id ? 'on' : ''} aria-pressed={v.stoolInfo?.texture === c.id} onClick={() => pick('texture', c.id)}>{c.label}</button>)}
+              {TEXTURES.map((c) => <button key={c.id} className={isOn('texture', c.id) ? 'on' : ''} aria-pressed={isOn('texture', c.id)} onClick={() => multi('texture', c.id)}>{c.label}</button>)}
             </div>
           </>
         )}
@@ -76,8 +79,8 @@ function DetailBubble({ kind, rect, v, onChange, onClose }: { kind: 'stool' | 'u
             </button>
           ))}
         </div>
-        {stool && col?.alert === 'urgent' && <div className="note warn">Selles rouges ou noires : elles peuvent contenir du sang. Appelez Info-Santé 811.</div>}
-        {stool && col?.alert === 'consult' && <div className="note warn">Selles décolorées : consultez rapidement un médecin (Guide p. 281).</div>}
+        {stool && alerts.includes('urgent') && <div className="note warn">Selles rouges ou noires : elles peuvent contenir du sang. Appelez Info-Santé 811.</div>}
+        {stool && alerts.includes('consult') && <div className="note warn">Selles décolorées : consultez rapidement un médecin (Guide p. 281).</div>}
         {!stool && info.color === 'foncee' && <div className="note warn">Urine foncée : surveille l’hydratation. Si les couches restent peu mouillées, appelez Info-Santé 811.</div>}
         {!stool && info.color === 'rosee' && <div className="note">Taches rosées ou orangées : souvent des cristaux d’urate, sans gravité les premiers jours. Si ça persiste, parlez-en au médecin.</div>}
         <div className="row" style={{ gap: 8 }}>
