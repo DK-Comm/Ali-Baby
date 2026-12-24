@@ -3,7 +3,7 @@ import { Bottle, bottlesOf, breastSecs, dutyNames, EXTRA_ML, sameName, Feed, fmt
 import { dictate } from '../speech'
 import { MicButton } from '../voice/VoiceSheet'
 import { blankFeed, deleteFeed, getState, saveFeed, State } from '../store'
-import { BottleSlider, Knob } from './BottleSlider'
+import { HSlider } from './HSlider'
 
 interface Props {
   s: State
@@ -224,7 +224,6 @@ function Bottles({
   liveRest?: { value: number; set: (ml: number) => void }
 }) {
   const cur = bottles[sel]
-  const [active, setActive] = useState<Knob | null>(null)
   const open = cur && cur.drunkMl == null
   const rest = cur ? (open ? Math.min(liveRest?.value ?? 0, cur.preparedMl) : cur.preparedMl - (cur.drunkMl ?? 0)) : 0
   const setPrepared = (ml: number) => {
@@ -250,22 +249,14 @@ function Bottles({
       </div>
       {cur ? (
         <>
-        <div className="dock-main">
-          <div className="side">
-            <div className={`sp-q${active === 'prepared' ? ' act' : ''}`}><span>Préparé</span><b className="num">{cur.preparedMl} ml</b></div>
-            <div className="sp-q hl"><span>Bu</span><b className="num">{cur.preparedMl > 0 ? `${cur.preparedMl - rest} ml` : '—'}</b></div>
-            <div className={`sp-q w${active === 'rest' ? ' act' : ''}`}><span>Non bu</span><b className="num">{cur.preparedMl > 0 ? `${rest} ml` : '—'}</b></div>
-            <div className="muted" style={{ fontSize: 12.5 }}>{cur.preparedMl > 0 ? 'P : préparé · R : reste' : 'Règle le préparé : le reste se débloque ensuite'}</div>
-            {(onRemove || rest > 0) && (
-              <div className="row" style={{ gap: 6 }}>
-                {rest > 0 && <button className="btn grow" onClick={() => setRest(0)}>Tout bu</button>}
-                {onRemove && <button className="btn danger" onClick={onRemove}>Retirer</button>}
-              </div>
-            )}
+          <HSlider label="Préparé" value={cur.preparedMl} max={300} onChange={setPrepared} />
+          <HSlider label="Non bu (reste)" tone="red" value={rest} max={cur.preparedMl} disabled={cur.preparedMl <= 0} onChange={setRest} />
+          <div className="hs-sum">
+            <span>Bu <b className="num">{cur.preparedMl > 0 ? `${cur.preparedMl - rest} ml` : '—'}</b></span>
+            {rest > 0 && <button className="btn sm" onClick={() => setRest(0)}>Tout bu</button>}
+            {onRemove && <button className="btn sm danger" onClick={onRemove}>Retirer</button>}
           </div>
-          <BottleSlider size="dock" prepared={cur.preparedMl} rest={rest} onPrepared={setPrepared} onRest={setRest} onActive={setActive} />
-        </div>
-        <Warm ml={cur.preparedMl} />
+          <Warm ml={cur.preparedMl} />
         </>
       ) : (
         <div className="muted">Tétée sans biberon. Ajoute un biberon si besoin.</div>
@@ -275,7 +266,7 @@ function Bottles({
 }
 
 /** Section Sein : chrono (saisie en direct) ou réglage − / + par minute (correction). */
-function Breast({ feed, onTap, onSet }: { feed: Feed | null; onTap?: () => void; onSet?: (secs: number) => void }) {
+function Breast({ feed, onTap, onSet, compact }: { feed: Feed | null; onTap?: () => void; onSet?: (secs: number) => void; compact?: boolean }) {
   const running = !!feed?.breastStart
   const [tick, setTick] = useState(() => Date.now())
   // Le bandeau vient de s'ouvrir : un appui dans la seconde qui suit est le doigt qui l'ouvrait, pas un départ de tétée.
@@ -290,8 +281,8 @@ function Breast({ feed, onTap, onSet }: { feed: Feed | null; onTap?: () => void;
   const secs = feed ? breastSecs(feed, new Date(Math.max(tick, Date.now()))) : { L: 0, R: 0 }
   const total = secs.L + secs.R
   return (
-    <div className="sp-sec sein">
-      <div className="sp-lbl">Sein</div>
+    <div className={`sp-sec sein${compact ? ' compact' : ''}`}>
+      {!compact && <div className="sp-lbl">Sein</div>}
       {onSet ? (
         <div className="sp-sein">
           <button className="step sm" aria-label="Une minute de moins" disabled={total <= 0} onClick={() => onSet(Math.max(0, total - 60))}>−</button>
@@ -300,8 +291,8 @@ function Breast({ feed, onTap, onSet }: { feed: Feed | null; onTap?: () => void;
         </div>
       ) : (
         <button className={`chr tap${running ? ' run' : ''}`} aria-pressed={running} aria-label="Chrono sein" onClick={tap}>
-          <b className="num">{fmtDur(total)}</b>
-          <small>{running ? 'fin' : total ? 'reprendre' : 'début'}</small>
+          <b className="num">{compact ? '🤱 ' : ''}{fmtDur(total)}</b>
+          <small>{compact ? (running ? 'fin du sein' : 'sein') : running ? 'fin' : total ? 'reprendre' : 'début'}</small>
         </button>
       )}
     </div>
@@ -367,24 +358,20 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
         <span className="sp-title">Nouvelle session</span>
         {next && <span className="sp-pill">prochain {next}</span>}
       </div>
-      <div className="sp-sec"><Extras v={draft} onChange={(p) => setDraft({ ...draft, ...p })} /></div>
       <div className="sp-sec">
-        <div className="sp-lbl">Biberon</div>
-        <div className="dock-main">
-          <div className="side">
-            <div className="sp-q act"><span>Préparé</span><b className="num">{prepared} ml</b></div>
-            <div className="muted">{pred.prepareMl > 0 ? `Suggestion : ${pred.prepareMl} ml. ` : ''}Glisse pour régler, puis <b>appuie sur le biberon</b> pour lancer.</div>
-            {recent && (
-              <button className="btn" onClick={() => { saveFeed({ ...withBottles(recent, [...bottlesOf(recent), newBottle(EXTRA_ML)]), ...picked() }); setDraft(NO_EXTRA) }}>
-                + Complément au biberon de {hhmm(recent.ts)}
-              </button>
-            )}
-          </div>
-          <BottleSlider size="dock" prepared={prepared} onPrepared={setChosen} onTap={launch} />
-        </div>
+        <HSlider label="Préparé" value={prepared} max={300} onChange={setChosen} hint={pred.prepareMl > 0 ? `Suggestion : ${pred.prepareMl} ml` : undefined} />
         <Warm ml={prepared} />
       </div>
-      <Breast feed={recent} onTap={startBreast} />
+      <div className="sp-sec"><Extras v={draft} onChange={(p) => setDraft({ ...draft, ...p })} /></div>
+      {recent && (
+        <button className="btn" onClick={() => { saveFeed({ ...withBottles(recent, [...bottlesOf(recent), newBottle(EXTRA_ML)]), ...picked() }); setDraft(NO_EXTRA) }}>
+          + Complément au biberon de {hhmm(recent.ts)}
+        </button>
+      )}
+      <div className="row launch-row">
+        <Breast feed={recent} onTap={startBreast} compact />
+        <button className="cta grow" disabled={prepared === 0} onClick={launch}>🍼 Lancer le biberon</button>
+      </div>
     </Shell>
   )
 }
@@ -410,7 +397,6 @@ function Ongoing({ feed, idx, no, open, onOpen, names }: { feed: Feed; idx: numb
   return (
     <Shell open={open} onOpen={onOpen} live label={`Session de ${hhmm(feed.ts)} en cours`}>
       <Head no={no} feed={feed} pill="en cours" onTime={(ts) => saveFeed({ ...latest(), ts })} names={names} onAuthor={(author) => saveFeed({ ...latest(), author })} />
-      <div className="sp-sec"><Extras v={feed} onChange={(p) => saveFeed({ ...latest(), ...p })} /></div>
       <Bottles
         bottles={bottles}
         sel={sel}
@@ -423,8 +409,11 @@ function Ongoing({ feed, idx, no, open, onOpen, names }: { feed: Feed; idx: numb
         }}
         liveRest={{ value: rest, set: setRest }}
       />
+      <div className="sp-sec"><Extras v={feed} onChange={(p) => saveFeed({ ...latest(), ...p })} /></div>
+      <div className="row launch-row">
       <Breast
         feed={feed}
+        compact
         onTap={() => {
           const at = new Date()
           const next = tapBreast(latest(), feed.breastSide ?? 'L', at)
@@ -435,8 +424,6 @@ function Ongoing({ feed, idx, no, open, onOpen, names }: { feed: Feed; idx: numb
           else saveFeed(next)
         }}
       />
-      <div className="row" style={{ gap: 8 }}>
-        <button className="btn" onClick={() => onOpen(false)}>Fermer</button>
         <button className="cta grow" onClick={finish}>✓ Terminer</button>
       </div>
     </Shell>
@@ -458,7 +445,6 @@ function Edit({ initial, no, onClose, names }: { initial: Feed; no: number; onCl
       <div className="scrim sp-scrim" onClick={onClose} />
       <Shell open onOpen={(o) => !o && onClose()} icon="✎" name="de correction" label="">
         <Head no={no} feed={f} pill="modification" onTime={(ts) => setF({ ...f, ts })} onClose={onClose} names={names} onAuthor={(author) => setF({ ...f, author })} />
-        <div className="sp-sec"><Extras v={f} onChange={(p) => setF({ ...f, ...p })} /></div>
         <Bottles
           bottles={bottles}
           sel={Math.min(sel, Math.max(0, bottles.length - 1))}
@@ -473,6 +459,7 @@ function Edit({ initial, no, onClose, names }: { initial: Feed; no: number; onCl
             setSel(Math.max(0, sel - 1))
           }}
         />
+        <div className="sp-sec"><Extras v={f} onChange={(p) => setF({ ...f, ...p })} /></div>
         <Breast feed={f} onSet={(total) => setF(withBreast(f, Math.max(0, total - secs.R), Math.min(secs.R, total)))} />
         <div className="row" style={{ gap: 8 }}>
           <button
