@@ -1,6 +1,8 @@
 // Réponse rédigée par Claude à partir des passages du livre trouvés par la recherche locale.
 // La clé reste sur ce téléphone (jamais synchronisée ni envoyée ailleurs qu'à l'API Anthropic).
 import Anthropic from '@anthropic-ai/sdk'
+import { Capacitor } from '@capacitor/core'
+import { Share } from '@capacitor/share'
 import { Book, Result } from './engine'
 
 export const AI_MODELS = [
@@ -51,8 +53,7 @@ export async function askAi(opts: {
   if (!key) throw new AiError('Ajoute une clé API dans Réglages → Guide : IA.')
   const model = aiModel()
   const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1 })
-  const age = opts.ageDays != null ? `Âge du bébé : ${opts.ageDays} jours.\n\n` : ''
-  const body = `${age}Extraits du guide :\n\n${opts.passages.join('\n\n---\n\n') || '(aucun extrait trouvé)'}\n\nQuestion : ${opts.question}`
+  const body = userText(opts.question, opts.passages, opts.ageDays)
   // Les modèles Opus et Sonnet repassent sur un autre modèle si leur filtre de sécurité refuse ; Haiku n'a pas cette option.
   const fallback = model === 'claude-haiku-5-5' ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
   let text = ''
@@ -85,4 +86,41 @@ export async function askAi(opts: {
     if (e instanceof Anthropic.APIError) throw new AiError(`Erreur de l’API (${e.status ?? '?'}).`)
     throw e
   }
+}
+
+const userText = (question: string, passages: string[], ageDays: number | null) =>
+  `${ageDays != null ? `Âge du bébé : ${ageDays} jours.\n\n` : ''}Extraits du guide :\n\n${passages.join('\n\n---\n\n') || '(aucun extrait trouvé)'}\n\nQuestion : ${question}`
+
+/** Même demande, à coller dans l'appli Claude : utilise l'abonnement Claude, sans clé API. */
+export const claudeAppText = (question: string, passages: string[], ageDays: number | null) =>
+  `${SYSTEM}\n\n${userText(question, passages, ageDays)}`
+
+const copy = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    ta.remove()
+    return ok
+  }
+}
+
+/** Copie la demande, puis ouvre le menu de partage (choisir Claude) ou, sur ordinateur, claude.ai. */
+export async function sendToClaudeApp(text: string): Promise<'shared' | 'opened' | 'copied'> {
+  await copy(text)
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await Share.share({ title: 'Question pour Claude', text, dialogTitle: 'Envoyer à Claude' })
+      return 'shared'
+    } catch {
+      return 'copied'
+    }
+  }
+  window.open('https://claude.ai/new', '_blank', 'noopener')
+  return 'opened'
 }

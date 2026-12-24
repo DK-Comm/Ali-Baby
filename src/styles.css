@@ -682,7 +682,7 @@ button.list-head h2 { flex: 1; margin: 0; }
 .g-by { justify-content: space-between; align-items: center; margin: 6px 0 2px; gap: 10px; }
 .g-by .seg { flex: 1; max-width: 240px; margin: 0; }
 /* Plus de barre du bas : bouton rond flottant du cadran, posé sur le bord du bandeau ouvert. */
-.dial-fab { position: fixed; z-index: 30; left: 50%; bottom: calc(max(var(--dock-h, 0px) - 31px, env(safe-area-inset-bottom) + 14px)); transform: translateX(-50%); width: 62px; height: 62px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 5px var(--bg), 0 8px 20px rgba(0, 0, 0, 0.35); transition: bottom 0.18s ease-out, transform 0.18s; }
+.dial-fab { position: fixed; z-index: 30; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); transform: translateX(-50%); width: 62px; height: 62px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 5px var(--bg), 0 8px 20px rgba(0, 0, 0, 0.35); transition: transform 0.18s; }
 .dial-fab svg { width: 28px; height: 28px; }
 .dial-fab.on { transform: translateX(-50%) rotate(45deg); }
 .page { padding-bottom: 96px; }
@@ -844,3 +844,8 @@ button.list-head h2 { flex: 1; margin: 0; }
 .g-ask small { color: var(--text-2); font-weight: 500; }
 .g-ans { background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .g-ans-t { white-space: pre-wrap; line-height: 1.45; font-size: 15px; }
+
+/* Le bouton rond reste en bas : le bandeau ouvert lui garde une bande libre en dessous de son contenu. */
+.dock:not(.closed) { padding-bottom: calc(env(safe-area-inset-bottom) + 84px); }
+.g-asks { display: flex; flex-direction: column; gap: 6px; }
+.g-ask.primary small { color: rgba(255, 255, 255, 0.8); }

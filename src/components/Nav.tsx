@@ -20,7 +20,7 @@ export const navBack: { current: () => boolean } = { current: () => false }
 
 /**
  * Navigation : plus de barre du bas. Un bouton rond flottant ouvre le cadran de toutes les sections ;
- * il se pose sur le bord du bandeau ouvert (variable CSS --dock-h), sinon en bas de l'écran.
+ * il reste toujours en bas de l'écran, au centre.
  */
 export function Nav({ tab, onTab, onBottle }: { tab: Tab; onTab: (t: Tab) => void; onBottle: () => void }) {
   const [dial, setDial] = useState(false)

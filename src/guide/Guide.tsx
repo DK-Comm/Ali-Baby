@@ -5,7 +5,7 @@ import type { State } from '../store'
 import { Book, BOOK_VERSION, buildBook, highlight, makeSearcher, Result, search, Searcher, suggestions } from './engine'
 import { extractPages, openPdf, PdfDoc, renderPage } from './pdf'
 import { kvDel, kvGet, kvSet } from './storage'
-import { aiKey, AiError, aiModel, AI_MODELS, askAi, excerpts } from './ai'
+import { aiKey, AiError, aiModel, AI_MODELS, askAi, claudeAppText, excerpts, sendToClaudeApp } from './ai'
 
 // Retour Android : ferme la page ouverte avant de quitter l'onglet.
 export const guideBack: { current: () => boolean } = { current: () => false }
@@ -109,6 +109,13 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
   const [more, setMore] = useState<string | null>(null) // entrée d'index dépliée
   const [ai, setAi] = useState<{ q: string; text: string; err?: string; busy: boolean } | null>(null)
   const aiStop = useRef<AbortController | null>(null)
+  const [sentTo, setSentTo] = useState<{ q: string; how: 'shared' | 'opened' | 'copied' } | null>(null)
+  const toClaude = async () => {
+    if (!res || !q.trim()) return
+    const question = q.trim()
+    const how = await sendToClaudeApp(claudeAppText(question, excerpts(book, res), ageDays(s.settings.birthDate, new Date())))
+    setSentTo({ q: question, how })
+  }
   useEffect(() => () => aiStop.current?.abort(), [])
   const ask = async () => {
     if (!res || !q.trim()) return
@@ -215,9 +222,21 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
           {q.trim().length > 2 && (
             <div className="g-ai">
               {!ai || ai.q !== q.trim() ? (
-                <button className="btn g-ask" onClick={() => void ask()}>
-                  ✨ Demander à l’IA <small>{aiKey() ? AI_MODELS.find((m) => m.id === aiModel())?.label : 'clé à ajouter dans Réglages'}</small>
-                </button>
+                <div className="g-asks">
+                  <button className="btn g-ask primary" onClick={() => void toClaude()}>
+                    💬 Demander dans Claude <small>abonnement</small>
+                  </button>
+                  {aiKey() && (
+                    <button className="btn g-ask" onClick={() => void ask()}>
+                      ✨ Réponse ici <small>{AI_MODELS.find((m) => m.id === aiModel())?.label} · API</small>
+                    </button>
+                  )}
+                  {sentTo?.q === q.trim() && (
+                    <div className="muted g-sm">
+                      {sentTo.how === 'shared' ? 'Question et pages du livre copiées. Choisis Claude dans le menu ; sinon ouvre Claude et colle.' : sentTo.how === 'opened' ? 'Question et pages du livre copiées : colle-les dans Claude.' : 'Copié : ouvre l’appli Claude et colle.'}
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div className="g-ans">
                   <div className="g-lbl">✨ Réponse de l’IA, d’après le livre{ai.busy && ' …'}</div>
