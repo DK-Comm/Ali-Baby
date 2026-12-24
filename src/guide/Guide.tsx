@@ -3,7 +3,7 @@ import { ageDays } from '../model'
 import { dictate } from '../speech'
 import type { State } from '../store'
 import { Book, BOOK_VERSION, buildBook, highlight, makeSearcher, Result, search, Searcher, suggestions } from './engine'
-import { extractPages, openPdf, PdfDoc, renderPage } from './pdf'
+import { extractPages, fitWidth, openPdf, PageLink, pageLinks, PdfDoc, renderPage } from './pdf'
 import { kvDel, kvGet, kvSet } from './storage'
 import { aiKey, AiError, aiModel, AI_MODELS, askAi, claudeAppText, excerpts, sendToClaudeApp } from './ai'
 
@@ -352,9 +352,39 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
   const box = useRef<HTMLDivElement>(null)
   // Portrait : une colonne du livre (la page en a deux) à la largeur de l'écran ; paysage : la page entière.
   const portrait = () => window.innerHeight > window.innerWidth
-  const [colMode, setColMode] = useState(() => localStorage.getItem('alibaby.guideCol') !== '0' && portrait())
+  const [land, setLand] = useState(() => !portrait())
+  const [colMode0, setColMode] = useState(() => localStorage.getItem('alibaby.guideCol') !== '0')
+  const colMode = colMode0 && !land // paysage : toujours la page entière, en plein écran
   const [extra, setExtra] = useState(1)
   const zoom = (colMode ? COL_ZOOM : 1) * extra
+  const [links, setLinks] = useState<PageLink[]>([])
+  useEffect(() => {
+    const on = () => setLand(!portrait())
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  useEffect(() => {
+    document.documentElement.classList.toggle('guide-fs', land)
+    return () => document.documentElement.classList.remove('guide-fs')
+  }, [land])
+  // Glisser gauche / droite : page suivante / précédente (en lecture par colonne, seulement depuis le bord).
+  const swipe = useRef<{ x: number; y: number; t: number; atL: boolean; atR: boolean } | null>(null)
+  const onTouchStart = (e: React.TouchEvent) => {
+    const el = box.current
+    if (!el || e.touches.length !== 1) return (swipe.current = null)
+    const max = el.scrollWidth - el.clientWidth
+    swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), atL: el.scrollLeft <= 2, atR: el.scrollLeft >= max - 2 }
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const st = swipe.current
+    swipe.current = null
+    if (!st || e.changedTouches.length !== 1) return
+    const dx = e.changedTouches[0].clientX - st.x
+    const dy = e.changedTouches[0].clientY - st.y
+    if (Date.now() - st.t > 800 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+    if (dx < 0 && st.atR && at < book.pages.length - 1) onAt(at + 1)
+    else if (dx > 0 && st.atL && at > 0) onAt(at - 1)
+  }
   const [side, setSide] = useState<0 | 1>(0)
   const [err, setErr] = useState('')
   const toggleCol = () => {
@@ -383,7 +413,10 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
       try {
         const doc = await getDoc()
         if (dead || !canvas.current || !box.current) return
-        task = await renderPage(doc, at + 1, canvas.current, Math.max(200, box.current.clientWidth) * zoom)
+        const w = land ? (await fitWidth(doc, at + 1, box.current.clientWidth, box.current.clientHeight)) * extra : Math.max(200, box.current.clientWidth) * zoom
+        task = await renderPage(doc, at + 1, canvas.current, w)
+        const ls = await pageLinks(doc, at + 1, w)
+        if (!dead) setLinks(ls)
         // Nouvelle page : on repart en haut de la colonne de gauche.
         box.current?.scrollTo({ left: 0, top: 0 })
       } catch (e) {
@@ -394,26 +427,37 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
       dead = true
       task?.cancel()
     }
-  }, [at, zoom])
+  }, [at, zoom, land])
   const prev = at > 0 ? book.pages[at - 1] : null
   const next = at < book.pages.length - 1 ? book.pages[at + 1] : null
   const label = (pg: typeof p | null, i: number) => (pg?.n != null ? `p. ${pg.n}` : `page ${i + 1}`)
   const short = (pg: typeof p | null, i: number) => (pg?.n != null ? `${pg.n}` : `${i + 1}`)
   return (
-    <div className="page guide g-view">
-      <div className="g-vh">
+    <div className={`page guide g-view${land ? ' fs' : ''}`}>
+      {!land && <div className="g-vh">
         <button className="g-back" onClick={onClose}>‹ Résultats</button>
         <b>{label(p, at)}</b>
         <span className="muted g-sm g-vt">{p.title || p.chapter}</span>
-      </div>
-      <div className={`g-canvas${colMode ? ' cols' : ''}`} ref={box}>
+      </div>}
+      <div className={`g-canvas${colMode ? ' cols' : ''}`} ref={box} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <div className="g-sheet">
           <canvas ref={canvas} />
+          {links.map((l, i) => (
+            <button key={i} className="g-link" style={{ left: l.left, top: l.top, width: l.width, height: l.height }} aria-label={`Aller à la page ${book.pages[l.to]?.n ?? l.to + 1}`} onClick={() => onAt(l.to)} />
+          ))}
           {colMode && <><i className="g-snap l" /><i className="g-snap r" /></>}
         </div>
         {err && <div className="g-err">{err}</div>}
       </div>
-      <div className="g-pnav">
+      {land && (
+        <>
+          <button className="fs-btn fs-nav fs-l" disabled={!prev} aria-label="Page précédente" onClick={() => onAt(at - 1)}>‹</button>
+          <button className="fs-btn fs-nav fs-r" disabled={!next} aria-label="Page suivante" onClick={() => onAt(at + 1)}>›</button>
+          <button className="fs-btn fs-x" aria-label="Fermer le livre" onClick={onClose}>✕</button>
+          <span className="fs-pg">{label(p, at)}</span>
+        </>
+      )}
+      {!land && <div className="g-pnav">
         <button disabled={!prev} aria-label="Page précédente" onClick={() => onAt(at - 1)}>‹ {prev ? short(prev, at - 1) : ''}</button>
         <div className="g-zoom">
           {colMode && (
@@ -427,7 +471,7 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
           <button aria-label="Zoomer" disabled={zoom >= 3.2} onClick={() => setExtra((z) => +(z + 0.25).toFixed(2))}>+</button>
         </div>
         <button disabled={!next} aria-label="Page suivante" onClick={() => onAt(at + 1)}>{next ? short(next, at + 1) : ''} ›</button>
-      </div>
+      </div>}
     </div>
   )
 }

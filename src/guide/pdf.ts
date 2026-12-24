@@ -50,4 +50,35 @@ export const renderPage = async (doc: PdfDoc, num: number, canvas: HTMLCanvasEle
   return task
 }
 
+/** Largeur CSS pour que la page tienne entière dans la boîte (largeur × hauteur). */
+export const fitWidth = async (doc: PdfDoc, num: number, boxW: number, boxH: number): Promise<number> => {
+  const pg = await doc.getPage(num)
+  const v = pg.getViewport({ scale: 1 })
+  return Math.floor(Math.min(boxW, (boxH * v.width) / v.height))
+}
+
+export interface PageLink { left: number; top: number; width: number; height: number; to: number /* index de page, 0 = première */ }
+
+/** Liens internes de la page (sommaire, renvois « voir page… »), en pixels CSS pour une page affichée à `cssWidth`. */
+export const pageLinks = async (doc: PdfDoc, num: number, cssWidth: number): Promise<PageLink[]> => {
+  const pg = await doc.getPage(num)
+  const base = pg.getViewport({ scale: 1 })
+  const vp = pg.getViewport({ scale: cssWidth / base.width })
+  const out: PageLink[] = []
+  for (const a of await pg.getAnnotations()) {
+    if (a.subtype !== 'Link' || !a.dest) continue
+    try {
+      const dest = typeof a.dest === 'string' ? await doc.getDestination(a.dest) : a.dest
+      const ref = dest?.[0]
+      if (ref == null) continue
+      const to = typeof ref === 'number' ? ref : await doc.getPageIndex(ref)
+      const [x1, y1, x2, y2] = vp.convertToViewportRectangle(a.rect)
+      out.push({ left: Math.min(x1, x2), top: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), to })
+    } catch {
+      /* lien illisible : ignoré */
+    }
+  }
+  return out
+}
+
 export type { PdfDoc }
