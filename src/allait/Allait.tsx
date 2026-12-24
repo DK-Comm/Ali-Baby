@@ -80,12 +80,12 @@ export function Allait({ s }: { s: State }) {
     const was = !!recent?.breastStart && recent.breastSide === side
     const f = tapBreast(recent ?? withBottles(blankFeed(at), []), side, at)
     saveFeed(f)
-    if (was) setRating(f.id) // fin de tétée : proposer la LATCH
+    if (was && !f.latch) setRating(f.id) // fin de tétée : proposer la LATCH si pas encore notée
   }
   const stop = () => {
     if (!running) return
     saveFeed(stopBreast(running, new Date()))
-    setRating(running.id)
+    if (!running.latch) setRating(running.id)
   }
 
   const nursed = sorted.filter((f) => f.breastMin > 0 || f.breastStart)
@@ -96,7 +96,7 @@ export function Allait({ s }: { s: State }) {
   const rateFeed = rating ? s.feeds[rating] : null
   // Tétée à noter : la dernière non notée, sinon la dernière tout court (pour corriger), même d'un autre jour.
   const done = nursed.filter((f) => !f.breastStart && f.breastMin > 0)
-  const toRate = !running && !rateFeed ? [...done].reverse().find((f) => !f.latch) ?? done[done.length - 1] ?? null : null
+  const toRate = rateFeed ? null : running ?? [...done].reverse().find((f) => !f.latch) ?? done[done.length - 1] ?? null
 
   // Courbe : score LATCH moyen par jour sur 14 jours
   const days = Array.from({ length: 14 }, (_, i) => dayKey(new Date(now.getTime() - (13 - i) * 86400000)))
@@ -145,11 +145,11 @@ export function Allait({ s }: { s: State }) {
         )}
       </div>
 
-      {rateFeed && !running && <LatchCard key={rateFeed.id} feed={rateFeed} prevT={prevT} onDone={() => setRating(null)} />}
+      {rateFeed && <LatchCard key={rateFeed.id} feed={rateFeed} prevT={prevT} onDone={() => setRating(null)} />}
       {!rateFeed && (
         <button className="btn al-rate" disabled={!toRate} onClick={() => toRate && setRating(toRate.id)}>
-          {running
-            ? 'Échelle LATCH : à remplir à la fin de la tétée'
+          {toRate && toRate === running
+            ? `${running.latch ? `✎ LATCH ${latchScore(running.latch)}/10 · revoir` : '＋ Noter cette tétée (LATCH)'} · le chrono continue`
             : toRate
               ? `${toRate.latch ? '✎ Revoir' : '＋ Noter'} la tétée de ${dayKey(toRate.ts) === today ? '' : `${toRate.ts.slice(8, 10)}/${toRate.ts.slice(5, 7)} `}${hhmm(toRate.ts)} (LATCH)`
               : 'Échelle LATCH : lance une tétée avec Gauche ou Droit pour pouvoir la noter'}
