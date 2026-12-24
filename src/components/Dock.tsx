@@ -439,7 +439,8 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
   const recent = last && now.getTime() - new Date(last.ts).getTime() < RECENT_MS ? last : null
   const startBreast = () => {
     const at = new Date()
-    saveFeed(tapBreast({ ...(recent ?? withBottles(blankFeed(at), [])), ...picked() }, 'L', at))
+    // Nouvelle session : la tétée part de zéro (la session précédente garde son propre temps).
+    saveFeed(tapBreast({ ...withBottles(blankFeed(at), []), ...picked() }, 'L', at))
     setDraft(NO_EXTRA)
   }
   const nextAt = nextFeedAt(sorted, s.settings.intervalMin)
@@ -468,7 +469,7 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
         </button>
       )}
       <div className="row launch-row">
-        <Breast feed={recent} onTap={startBreast} compact />
+        <Breast feed={null} onTap={startBreast} compact />
         <button className="cta grow" disabled={prepared === 0} onClick={launch}>🍼 Lancer le biberon</button>
       </div>
     </Shell>
