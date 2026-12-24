@@ -1083,7 +1083,7 @@ button.list-head h2 { flex: 1; margin: 0; }
 .settings-page > .fold-card.folded { padding-top: 14px; padding-bottom: 14px; }
 
 /* Guide : couverture cliquable */
-.g-cover { display: flex; flex-direction: column; gap: 6px; }
+.g-cover { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
 .g-cover-btn { display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; text-align: left; color: var(--text); box-shadow: var(--shadow); }
 .g-cover-btn canvas { width: 92px; min-height: 120px; border-radius: 6px; background: var(--surface-2); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); flex: none; }
 .g-cover-btn span { display: flex; flex-direction: column; gap: 4px; }

@@ -178,7 +178,6 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
           <div className="sub">{printed} pages · hors ligne</div>
         </div>
       </div>
-      {!q && <Cover book={book} onOpen={setView} />}
       <form
         className="g-search"
         onSubmit={(e) => {
@@ -304,6 +303,7 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
           <button key={x.label} onClick={() => run(x.q)}>{x.label}</button>
         ))}
       </div>
+      <Cover book={book} onOpen={setView} />
       <button className="g-remove muted" onClick={onRemove}>Retirer le livre de ce téléphone</button>
     </div>
   )
