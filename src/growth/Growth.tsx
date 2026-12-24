@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { dayKey, newId } from '../model'
 import { deleteMeasure, saveMeasure, State, setGrowthDockOpen } from '../store'
 import { Shell } from '../components/Dock'
-import { liveMeasures, Measure, Metric, MetricKey, METRICS, Point, series, trend } from './model'
+import { liveMeasures, Measure, measuredBy, Metric, MetricKey, METRICS, Point, series, trend } from './model'
 import { Ruler } from './Ruler'
 import { PERCENTILES, percentileOf, Sex, valueAt, WHO, zScore } from './who'
 
@@ -134,17 +134,22 @@ function Entry({ s, sorted, date, setDate }: { s: State; sorted: Measure[]; date
   const own = existing?.[key] ?? null
   const base = own ?? prev ?? (pts.length ? pts[pts.length - 1].value : metric.start)
   const [draft, setDraft] = useState<Partial<Record<MetricKey, number>>>({})
+  const [byDraft, setBy] = useState<'pro' | 'home' | null>(null)
+  const by = byDraft ?? measuredBy(existing, s.settings.birthDate)
   const value = draft[key] ?? base
   const save = () => {
     saveMeasure({
       ...(existing ?? { id: newId(), date, weightG: null, heightCm: null, headCm: null, author: s.profile?.name ?? '', updatedAt: '' }),
       [key]: value,
+      by,
     })
     setDraft((d) => ({ ...d, [key]: undefined }))
+    setBy(null)
   }
   const pick = (d: string) => {
     setDate(d && d <= today ? d : today)
     setDraft({})
+    setBy(null)
   }
   const when = date === today ? 'aujourd’hui' : frDate(date, { day: 'numeric', month: 'short', year: '2-digit' })
   return (
@@ -168,6 +173,13 @@ function Entry({ s, sorted, date, setDate }: { s: State; sorted: Measure[]; date
           </div>
         </div>
         <Ruler metric={metric} value={value} onChange={(v) => setDraft((d) => ({ ...d, [key]: v }))} />
+        <div className="row g-by">
+          <span className="muted">Mesuré par</span>
+          <div className="seg sm" role="radiogroup" aria-label="Mesuré par">
+            <button role="radio" aria-checked={by === 'home'} className={by === 'home' ? 'on' : ''} onClick={() => setBy('home')}>Maison</button>
+            <button role="radio" aria-checked={by === 'pro'} className={by === 'pro' ? 'on' : ''} onClick={() => setBy('pro')}>Professionnel</button>
+          </div>
+        </div>
         <button className="cta" onClick={save}>{own != null ? 'Corriger' : 'Enregistrer'} {metric.short.toLowerCase()} · {when}</button>
       </div>
     </Shell>
@@ -234,6 +246,7 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
                 <span className="time">{frDate(m.date, { day: 'numeric', month: 'short', year: '2-digit' })}</span>
                 <span className="meta">
                   {METRICS.filter((x) => m[x.key] != null).map((x) => `${x.short} ${x.fmt(m[x.key] as number)}`).join(' · ')} · {m.author}
+                  {measuredBy(m, birthDate) === 'pro' ? ' · 🩺 carnet' : ''}
                 </span>
                 <button className="step sm" aria-label={`Supprimer la mesure du ${frDate(m.date)}`} onClick={(e) => { e.stopPropagation(); if (confirm('Supprimer cette mesure ?')) deleteMeasure(m.id) }}>×</button>
               </div>

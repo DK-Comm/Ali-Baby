@@ -9,11 +9,19 @@ export interface SyncState {
   error: string | null
 }
 
+/** Une case du carnet de vaccination : la plus récente gagne, case par case, entre les deux téléphones. */
+export interface CarnetCell {
+  v: string
+  at: string
+  by: string
+}
+
 export interface State {
   profile: Profile | null
   settings: Settings
   feeds: Record<string, Feed>
   measures: Record<string, Measure> // silo Poids : mesures de croissance (fichier growth.json)
+  carnet: Record<string, CarnetCell> // carnet de vaccination : une valeur par case (fichier carnet.json)
   dirty: string[] // fichiers à pousser : 'YYYY-MM.json' ou 'settings.json'
   shas: Record<string, string> // dernier sha vu par fichier distant
   reminders: number[] // rappels avant le prochain biberon, en minutes (0 = à l'heure) — propres à ce téléphone, donc à chaque parent
@@ -45,6 +53,7 @@ const load = (): State => {
     settings: DEFAULT_SETTINGS,
     feeds: {},
     measures: {},
+    carnet: {},
     dirty: [],
     shas: {},
     reminders: [15, 10, 5, 0],
@@ -146,6 +155,7 @@ export const connectGithub = async (owner: string, repo: string, token: string):
   await checkRepo(p)
   const files = new Set<string>([...state.dirty, 'settings.json', ...Object.values(state.feeds).map(fileOf)])
   if (Object.keys(state.measures).length) files.add('growth.json')
+  if (Object.keys(state.carnet).length) files.add(CARNET_FILE)
   set({ profile: p, shas: {}, dirty: [...files] })
   await syncNow()
 }
@@ -254,6 +264,33 @@ export const deleteMeasure = (id: string) => {
   if (m) saveMeasure({ ...m, deleted: true })
 }
 
+// ---------- Carnet de vaccination ----------
+
+const CARNET_FILE = 'carnet.json'
+
+/** Écrit une ou plusieurs cases du carnet ('' efface la case). */
+export const setCarnet = (cells: Record<string, string>) => {
+  const at = new Date().toISOString()
+  const by = state.profile?.name ?? ''
+  const next = { ...state.carnet }
+  for (const [k, v] of Object.entries(cells)) next[k] = { v, at, by }
+  set({ carnet: next, dirty: markDirty(CARNET_FILE) })
+  void syncNow()
+}
+
+/** Fusion case par case : la valeur la plus récente gagne. */
+export const mergeCarnet = (mine: Record<string, CarnetCell>, theirs: Record<string, CarnetCell>) => {
+  const merged = { ...mine }
+  let changed = false
+  for (const [k, c] of Object.entries(theirs)) {
+    if (!merged[k] || c.at > merged[k].at) {
+      merged[k] = c
+      changed = true
+    }
+  }
+  return { merged, changed }
+}
+
 // ---------- Synchronisation ----------
 
 let running: Promise<void> | null = null
@@ -284,7 +321,15 @@ const feedsOfFile = (file: string): Feed[] =>
 const syncFile = async (p: Profile, file: string, attempt = 0): Promise<void> => {
   const remote = await getJson<Feed[] | Settings>(p, file)
   let sha = remote?.sha
-  if (file === GROWTH_FILE) {
+  if (file === CARNET_FILE) {
+    const theirs = (remote?.data as unknown as Record<string, CarnetCell> | undefined) ?? {}
+    const { merged, changed } = mergeCarnet(state.carnet, theirs)
+    if (changed) set({ carnet: merged })
+    const sent = JSON.stringify(state.carnet)
+    const differs = Object.keys(state.carnet).length !== Object.keys(theirs).length || Object.entries(state.carnet).some(([k, c]) => theirs[k]?.at !== c.at)
+    if (differs && Object.keys(state.carnet).length) sha = await putOrRetry(p, file, state.carnet, sha, attempt)
+    if (JSON.stringify(state.carnet) === sent) set({ dirty: state.dirty.filter((d) => d !== file) })
+  } else if (file === GROWTH_FILE) {
     const remoteList = (remote?.data as unknown as Measure[] | undefined) ?? []
     const merged = { ...state.measures }
     for (const m of remoteList) if (!merged[m.id] || m.updatedAt > merged[m.id].updatedAt) merged[m.id] = m

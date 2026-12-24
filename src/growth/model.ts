@@ -7,6 +7,8 @@ export interface Measure {
   heightCm: number | null
   headCm: number | null
   author: string
+  /** Qui a mesuré : professionnel (va dans le carnet de vaccination) ou maison. Absent = maison, sauf le jour de la naissance. */
+  by?: 'pro' | 'home'
   updatedAt: string
   deleted?: boolean
 }
@@ -34,6 +36,10 @@ export const METRICS: Metric[] = [
   { key: 'heightCm', label: 'Taille', short: 'Taille', unit: 'cm', min: 30, max: 110, step: 0.1, start: 50, major: 1, fmt: (v) => `${fr(v, 1)} cm`, fmtDelta: (v) => `${fr(v, 1)} cm` },
   { key: 'headCm', label: 'Périmètre crânien', short: 'Crâne', unit: 'cm', min: 25, max: 60, step: 0.1, start: 35, major: 1, fmt: (v) => `${fr(v, 1)} cm`, fmtDelta: (v) => `${fr(v, 1)} cm` },
 ]
+
+/** Qui a mesuré : valeur saisie, sinon « professionnel » le jour de la naissance (mesure de l'hôpital), sinon maison. */
+export const measuredBy = (m: Pick<Measure, 'by' | 'date'> | undefined, birthDate: string): 'pro' | 'home' =>
+  m?.by ?? (m && birthDate && m.date === birthDate ? 'pro' : 'home')
 
 export const liveMeasures = (m: Record<string, Measure>): Measure[] =>
   Object.values(m)
