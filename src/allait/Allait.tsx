@@ -94,7 +94,9 @@ export function Allait({ s }: { s: State }) {
   const todayMin = todays.reduce((a, f) => a + breastTotal(f, now) / 60, 0)
   const prevT = [...nursed].reverse().find((f) => f.latch)?.latch?.t ?? null
   const rateFeed = rating ? s.feeds[rating] : null
-  const toRate = !running && !rateFeed ? [...todays].reverse().find((f) => !f.latch && f.breastMin > 0) : null
+  // Tétée à noter : la dernière non notée, sinon la dernière tout court (pour corriger), même d'un autre jour.
+  const done = nursed.filter((f) => !f.breastStart && f.breastMin > 0)
+  const toRate = !running && !rateFeed ? [...done].reverse().find((f) => !f.latch) ?? done[done.length - 1] ?? null : null
 
   // Courbe : score LATCH moyen par jour sur 14 jours
   const days = Array.from({ length: 14 }, (_, i) => dayKey(new Date(now.getTime() - (13 - i) * 86400000)))
@@ -144,9 +146,13 @@ export function Allait({ s }: { s: State }) {
       </div>
 
       {rateFeed && !running && <LatchCard key={rateFeed.id} feed={rateFeed} prevT={prevT} onDone={() => setRating(null)} />}
-      {toRate && (
-        <button className="btn al-rate" onClick={() => setRating(toRate.id)}>
-          ＋ Noter la tétée de {hhmm(toRate.ts)} (LATCH)
+      {!rateFeed && (
+        <button className="btn al-rate" disabled={!toRate} onClick={() => toRate && setRating(toRate.id)}>
+          {running
+            ? 'Échelle LATCH : à remplir à la fin de la tétée'
+            : toRate
+              ? `${toRate.latch ? '✎ Revoir' : '＋ Noter'} la tétée de ${dayKey(toRate.ts) === today ? '' : `${toRate.ts.slice(8, 10)}/${toRate.ts.slice(5, 7)} `}${hhmm(toRate.ts)} (LATCH)`
+              : 'Échelle LATCH : lance une tétée avec Gauche ou Droit pour pouvoir la noter'}
         </button>
       )}
 
