@@ -16,7 +16,7 @@ import { CarnetTab, carnetBack } from './carnet/Carnet'
 import { Nav, navBack, Tab } from './components/Nav'
 import { liveMeasures } from './growth/model'
 import { schedulePushSheet } from './sheets'
-import { blankFeed, getState, saveFeed, syncNow, useStore, setDockOpen, setGrowthDockOpen } from './store'
+import { blankFeed, deleteFeed, getState, saveFeed, syncNow, useStore, setDockOpen, setGrowthDockOpen } from './store'
 
 export default function App() {
   const s = useStore()
@@ -86,6 +86,8 @@ export default function App() {
 
   // Alarme en train de sonner : bandeau pour l'arrêter depuis l'appli.
   const [ringing, setRinging] = useState(false)
+  const [undo, setUndo] = useState<{ id: string; at: string } | null>(null)
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
     const check = () => void alarmRinging().then(setRinging)
     check()
@@ -130,7 +132,12 @@ export default function App() {
   const start = (preparedMl: number, extras: Partial<Feed> = {}) => {
     const at = new Date()
     setNow(at)
-    saveFeed({ ...withBottles(blankFeed(at), preparedMl > 0 ? [{ preparedMl, drunkMl: null }] : []), ...extras })
+    const f = { ...withBottles(blankFeed(at), preparedMl > 0 ? [{ preparedMl, drunkMl: null }] : []), ...extras }
+    saveFeed(f)
+    // Un appui involontaire sur le biberon s'annule pendant 6 secondes.
+    if (undoTimer.current) clearTimeout(undoTimer.current)
+    setUndo({ id: f.id, at: hhmm(at) })
+    undoTimer.current = setTimeout(() => setUndo(null), 6000)
   }
   // Appui sur une session : la session en cours s'ouvre dans le bandeau, une session passée en correction.
   const openEdit = (f: Feed) => {
@@ -144,6 +151,13 @@ export default function App() {
 
   return (
     <div className="app">
+      {undo && (
+        <div className="undo-toast" role="status">
+          <span>🍼 Biberon lancé à {undo.at}</span>
+          <button onClick={() => { deleteFeed(undo.id); setUndo(null) }}>Annuler</button>
+          <i />
+        </div>
+      )}
       {ringing && (
         <button className="ringing" onClick={() => void stopAlarm()}>
           🔔 Alarme du biberon — <b>Arrêter</b>

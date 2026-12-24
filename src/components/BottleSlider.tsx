@@ -27,6 +27,8 @@ interface Props {
   /** Boule en cours de glissement (null au relâchement), pour mettre la valeur en évidence. */
   onActive?: (k: Knob | null) => void
   size?: 'md' | 'lg' | 'dock'
+  /** Appui court sans glisser : lance le biberon. */
+  onTap?: () => void
 }
 
 /**
@@ -34,29 +36,37 @@ interface Props {
  * Le doigt prend la boule la plus proche, puis glisse en relatif (1 px ≈ 1 ml).
  * Tant que le préparé est à 0, la boule R est verrouillée. Bu = préparé − reste.
  */
-export function BottleSlider({ prepared, onPrepared, rest, onRest, onActive, size = 'md' }: Props) {
+export function BottleSlider({ prepared, onPrepared, rest, onRest, onActive, size = 'md', onTap }: Props) {
   const dual = rest != null && !!onRest
   const restOn = dual && prepared > 0
   const drag = useRef<{ which: Knob; y: number; from: number } | null>(null)
+  const press = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null)
   const down = (e: React.PointerEvent<SVGSVGElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
     const r = e.currentTarget.getBoundingClientRect()
     const vy = ((e.clientY - r.top) / r.height) * H // position du doigt dans le dessin
     const which: Knob = restOn && Math.abs(vy - yOf(rest!)) < Math.abs(vy - yOf(prepared)) ? 'rest' : 'prepared'
     drag.current = { which, y: e.clientY, from: which === 'rest' ? rest! : prepared }
+    press.current = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false }
     onActive?.(which)
   }
   const moveTo = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current
     if (!d || e.buttons === 0) return
+    const p = press.current
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) p.moved = true
+    if (p && !p.moved) return
     const r = e.currentTarget.getBoundingClientRect()
     const ml = snap(d.from + ((d.y - e.clientY) / r.height) * H / PX)
     if (d.which === 'rest') onRest!(Math.min(prepared, ml))
     else onPrepared(ml)
   }
-  const up = () => {
+  const up = (e: React.PointerEvent<SVGSVGElement>) => {
+    const p = press.current
+    press.current = null
     drag.current = null
     onActive?.(null)
+    if (onTap && p && e.type === 'pointerup' && !p.moved && Date.now() - p.t < 500) onTap()
   }
   const yP = yOf(prepared)
   const yR = yOf(dual ? (restOn ? rest! : 0) : prepared)
@@ -74,6 +84,7 @@ export function BottleSlider({ prepared, onPrepared, rest, onRest, onActive, siz
       aria-label={dual ? `Biberon : ${prepared} ml préparés, ${rest} ml restants` : `Biberon : ${prepared} ml préparés`}
       data-prepared={prepared}
       data-rest={dual ? rest : undefined}
+      {...(onTap && { tabIndex: 0, onKeyDown: (e: React.KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && onTap() })}
       onPointerDown={down}
       onPointerMove={moveTo}
       onPointerUp={up}

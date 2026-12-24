@@ -849,3 +849,11 @@ button.list-head h2 { flex: 1; margin: 0; }
 .dock:not(.closed) { padding-bottom: calc(env(safe-area-inset-bottom) + 84px); }
 .g-asks { display: flex; flex-direction: column; gap: 6px; }
 .g-ask.primary small { color: rgba(255, 255, 255, 0.8); }
+
+/* Annuler un biberon lancé par erreur */
+.undo-toast { position: fixed; z-index: 60; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 10px); display: flex; align-items: center; gap: 10px; background: #1f2a3a; color: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); overflow: hidden; animation: fadein 0.15s; }
+.undo-toast span { flex: 1; font-weight: 650; }
+.undo-toast button { color: #8fc1ff; font-weight: 800; padding: 4px 8px; }
+.undo-toast i { position: absolute; left: 0; bottom: 0; height: 3px; background: #8fc1ff; animation: undo-bar 6s linear forwards; }
+@keyframes undo-bar { from { width: 100%; } to { width: 0; } }
+.dock .bottle[tabindex] { cursor: pointer; }

@@ -350,6 +350,13 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
   }
   const nextAt = nextFeedAt(sorted, s.settings.intervalMin)
   const next = nextAt ? hhmm(nextAt) : null
+  const launch = () => {
+    if (prepared === 0) return
+    navigator.vibrate?.(30)
+    onStart(prepared, picked())
+    setChosen(null)
+    setDraft(NO_EXTRA)
+  }
   return (
     <Shell open={open} onOpen={onOpen} label={`Biberon${pred.prepareMl ? ` · ${pred.prepareMl} ml suggérés` : ''}`}>
       <div className="sp-head">
@@ -362,29 +369,18 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
         <div className="dock-main">
           <div className="side">
             <div className="sp-q act"><span>Préparé</span><b className="num">{prepared} ml</b></div>
-            <div className="muted">{pred.prepareMl > 0 ? `Suggestion : ${pred.prepareMl} ml · glisse sur le biberon` : 'Glisse sur le biberon pour régler'}</div>
+            <div className="muted">{pred.prepareMl > 0 ? `Suggestion : ${pred.prepareMl} ml. ` : ''}Glisse pour régler, puis <b>appuie sur le biberon</b> pour lancer.</div>
             {recent && (
               <button className="btn" onClick={() => { saveFeed({ ...withBottles(recent, [...bottlesOf(recent), newBottle(EXTRA_ML)]), ...picked() }); setDraft(NO_EXTRA) }}>
                 + Complément au biberon de {hhmm(recent.ts)}
               </button>
             )}
           </div>
-          <BottleSlider size="dock" prepared={prepared} onPrepared={setChosen} />
+          <BottleSlider size="dock" prepared={prepared} onPrepared={setChosen} onTap={launch} />
         </div>
         <Warm ml={prepared} />
       </div>
       <Breast feed={recent} onTap={startBreast} />
-      <button
-        className="cta"
-        disabled={prepared === 0}
-        onClick={() => {
-          onStart(prepared, picked())
-          setChosen(null)
-          setDraft(NO_EXTRA)
-        }}
-      >
-        🍼 Biberon maintenant
-      </button>
     </Shell>
   )
 }
