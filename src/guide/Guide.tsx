@@ -3,7 +3,7 @@ import { ageDays } from '../model'
 import { dictate } from '../speech'
 import type { State } from '../store'
 import { Book, BOOK_VERSION, buildBook, highlight, makeSearcher, Result, search, Searcher, suggestions } from './engine'
-import { extractPages, openPdf, PageLink, pageLinks, PdfDoc, renderPage } from './pdf'
+import { extractPages, findToc, openPdf, PageLink, pageLinks, PdfDoc, renderPage } from './pdf'
 import { kvDel, kvGet, kvSet } from './storage'
 import { aiKey, AiError, aiModel, AI_MODELS, askAi, claudeAppText, excerpts, sendToClaudeApp } from './ai'
 
@@ -359,6 +359,10 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
   const [extra, setExtra] = useState(1)
   const zoom = (colMode ? (land ? LAND_COL_ZOOM : COL_ZOOM) : 1) * extra
   const [links, setLinks] = useState<PageLink[]>([])
+  const [toc, setToc] = useState<number | null>(null)
+  useEffect(() => {
+    void getDoc().then(findToc).then(setToc).catch(() => {})
+  }, [])
   useEffect(() => {
     const on = () => setLand(!portrait())
     window.addEventListener('resize', on)
@@ -400,6 +404,7 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
     if (!el) return
     el.scrollTo({ left: k ? el.scrollWidth - el.clientWidth : 0, top: 0, behavior: 'smooth' })
   }
+  const goToc = () => (toc == null ? undefined : at === toc ? goSide(0) : onAt(toc))
   // Paysage : colonne de gauche → colonne de droite → page suivante (et l'inverse en arrière).
   const startRight = useRef(false)
   const stepNext = () => {
@@ -454,6 +459,7 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
     <div className={`page guide g-view${land ? ' fs' : ''}`}>
       {!land && <div className="g-vh">
         <button className="g-back" onClick={onClose}>‹ Résultats</button>
+        {toc != null && <button className="g-toc" onClick={goToc} disabled={at === toc}>☰ Sommaire</button>}
         <b>{label(p, at)}</b>
         <span className="muted g-sm g-vt">{p.title || p.chapter}</span>
       </div>}
@@ -472,6 +478,7 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
           <button className="fs-btn fs-nav fs-l" disabled={!prev && side === 0} aria-label="Colonne précédente" onClick={stepPrev}>‹</button>
           <button className="fs-btn fs-nav fs-r" disabled={!next && side === 1} aria-label="Colonne suivante" onClick={stepNext}>›</button>
           <button className="fs-btn fs-x" aria-label="Fermer le livre" onClick={onClose}>✕</button>
+          {toc != null && <button className="fs-btn fs-toc" aria-label="Sommaire" onClick={goToc}>☰</button>}
           <span className="fs-pg">{label(p, at)} · colonne {side + 1}/2</span>
         </>
       )}

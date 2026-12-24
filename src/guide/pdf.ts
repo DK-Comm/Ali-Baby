@@ -81,4 +81,15 @@ export const pageLinks = async (doc: PdfDoc, num: number, cssWidth: number): Pro
   return out
 }
 
+/** Page du sommaire (index, 0 = première) : la première des 40 premières pages riche en liens internes. */
+let tocCache: Promise<number | null> | null = null
+export const findToc = (doc: PdfDoc): Promise<number | null> =>
+  (tocCache ??= (async () => {
+    for (let i = 1; i <= Math.min(40, doc.numPages); i++) {
+      const an = await (await doc.getPage(i)).getAnnotations()
+      if (an.filter((a) => a.subtype === 'Link' && a.dest).length >= 15) return i - 1
+    }
+    return null
+  })())
+
 export type { PdfDoc }

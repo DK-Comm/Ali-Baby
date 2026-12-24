@@ -1108,3 +1108,7 @@ button.list-head h2 { flex: 1; margin: 0; }
 /* Paysage : une colonne à la fois ; les glissements horizontaux tournent les colonnes */
 .g-view.fs .g-canvas { display: block; touch-action: pan-y pinch-zoom; scroll-snap-type: none; }
 .g-view.fs .g-snap { display: none; }
+/* Bouton Sommaire du Guide */
+.g-toc { margin-left: auto; order: 9; background: var(--accent-soft); color: var(--accent); border: 0; border-radius: 99px; padding: 5px 11px; font-weight: 700; font-size: 13px; }
+.g-toc:disabled { opacity: 0.45; }
+.fs-toc { top: 10px; left: max(12px, env(safe-area-inset-left)); width: 42px; height: 42px; font-size: 20px; }
