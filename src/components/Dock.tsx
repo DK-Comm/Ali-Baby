@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Bottle, bottlesOf, breastSecs, dutyNames, EXTRA_ML, sameName, Feed, fmtDur, hhmm, isActive, nextFeedAt, predictNext, stopBreast, tapBreast, warmSec, withBottles, withBreast } from '../model'
 import { dictate } from '../speech'
 import { blankFeed, deleteFeed, getState, saveFeed, State } from '../store'
-import { BottleSlider } from './BottleSlider'
+import { BottleSlider, Knob } from './BottleSlider'
 
 interface Props {
   s: State
@@ -210,6 +210,7 @@ function Bottles({
   liveRest?: { value: number; set: (ml: number) => void }
 }) {
   const cur = bottles[sel]
+  const [active, setActive] = useState<Knob | null>(null)
   const open = cur && cur.drunkMl == null
   const rest = cur ? (open ? Math.min(liveRest?.value ?? 0, cur.preparedMl) : cur.preparedMl - (cur.drunkMl ?? 0)) : 0
   const setPrepared = (ml: number) => {
@@ -234,14 +235,13 @@ function Bottles({
         <button className="add" onClick={onAdd}>{bottles.length ? '+ Complément' : '+ Biberon'}</button>
       </div>
       {cur ? (
+        <>
         <div className="dock-main">
-          <BottleSlider size="dock" prepared={cur.preparedMl} rest={rest} onPrepared={setPrepared} onRest={setRest} />
           <div className="side">
-            <div className="sp-kv"><span>Préparé</span><b className="num">{cur.preparedMl} ml</b></div>
-            <Warm ml={cur.preparedMl} />
-            <div className="sp-kv"><span>Non bu</span><b className="num">{rest} ml</b></div>
-            <div className="sp-kv hl"><span>Bu</span><b className="num">{cur.preparedMl - rest} ml</b></div>
-            <div className="muted" style={{ fontSize: 12.5 }}>Moitié gauche du biberon : préparé · droite : reste</div>
+            <div className={`sp-q${active === 'prepared' ? ' act' : ''}`}><span>Préparé</span><b className="num">{cur.preparedMl} ml</b></div>
+            <div className="sp-q hl"><span>Bu</span><b className="num">{cur.preparedMl > 0 ? `${cur.preparedMl - rest} ml` : '—'}</b></div>
+            <div className={`sp-q w${active === 'rest' ? ' act' : ''}`}><span>Non bu</span><b className="num">{cur.preparedMl > 0 ? `${rest} ml` : '—'}</b></div>
+            <div className="muted" style={{ fontSize: 12.5 }}>{cur.preparedMl > 0 ? 'P : préparé · R : reste' : 'Règle le préparé : le reste se débloque ensuite'}</div>
             {(onRemove || rest > 0) && (
               <div className="row" style={{ gap: 6 }}>
                 {rest > 0 && <button className="btn grow" onClick={() => setRest(0)}>Tout bu</button>}
@@ -249,7 +249,10 @@ function Bottles({
               </div>
             )}
           </div>
+          <BottleSlider size="dock" prepared={cur.preparedMl} rest={rest} onPrepared={setPrepared} onRest={setRest} onActive={setActive} />
         </div>
+        <Warm ml={cur.preparedMl} />
+        </>
       ) : (
         <div className="muted">Tétée sans biberon. Ajoute un biberon si besoin.</div>
       )}
@@ -347,10 +350,8 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
       <div className="sp-sec">
         <div className="sp-lbl">Biberon</div>
         <div className="dock-main">
-          <BottleSlider size="dock" prepared={prepared} onPrepared={setChosen} />
           <div className="side">
-            <div className="big num">{prepared} <small>ml préparés</small></div>
-            <Warm ml={prepared} />
+            <div className="sp-q act"><span>Préparé</span><b className="num">{prepared} ml</b></div>
             <div className="muted">{pred.prepareMl > 0 ? `Suggestion : ${pred.prepareMl} ml · glisse sur le biberon` : 'Glisse sur le biberon pour régler'}</div>
             {recent && (
               <button className="btn" onClick={() => { saveFeed({ ...withBottles(recent, [...bottlesOf(recent), newBottle(EXTRA_ML)]), ...picked() }); setDraft(NO_EXTRA) }}>
@@ -358,7 +359,9 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
               </button>
             )}
           </div>
+          <BottleSlider size="dock" prepared={prepared} onPrepared={setChosen} />
         </div>
+        <Warm ml={prepared} />
       </div>
       <Breast feed={recent} onTap={startBreast} />
       <button
