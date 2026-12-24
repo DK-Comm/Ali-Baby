@@ -1070,3 +1070,7 @@ button.list-head h2 { flex: 1; margin: 0; }
 .db-chips button.on, .db-sz button.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
 .db .note { margin-top: 4px; font-size: 12.5px; }
 .db .row { margin-top: 8px; }
+
+/* Poignée de déplacement à gauche du titre : la flèche de pliage garde le coin droit */
+.sort-card .grip { left: 2px; right: auto; top: 9px; width: 28px; }
+.sort-card h2 { padding-left: 20px; }
