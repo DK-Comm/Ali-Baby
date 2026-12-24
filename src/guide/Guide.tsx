@@ -3,7 +3,7 @@ import { ageDays } from '../model'
 import { dictate } from '../speech'
 import type { State } from '../store'
 import { Book, BOOK_VERSION, buildBook, highlight, makeSearcher, Result, search, Searcher, suggestions } from './engine'
-import { extractPages, fitWidth, openPdf, PageLink, pageLinks, PdfDoc, renderPage } from './pdf'
+import { extractPages, openPdf, PageLink, pageLinks, PdfDoc, renderPage } from './pdf'
 import { kvDel, kvGet, kvSet } from './storage'
 import { aiKey, AiError, aiModel, AI_MODELS, askAi, claudeAppText, excerpts, sendToClaudeApp } from './ai'
 
@@ -311,6 +311,7 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
 
 /** Une colonne du livre ≈ 47 % de la largeur de la page : ce zoom la met à la largeur de l'écran. */
 const COL_ZOOM = 2.05
+const LAND_COL_ZOOM = 1.8 // paysage : la colonne de droite et le bandeau latéral tiennent en entier
 
 /** Couverture cliquable : ouvre le livre à la première page, pour le feuilleter sans question. */
 function Cover({ book, onOpen }: { book: Book; onOpen: (at: number) => void }) {
@@ -354,9 +355,9 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
   const portrait = () => window.innerHeight > window.innerWidth
   const [land, setLand] = useState(() => !portrait())
   const [colMode0, setColMode] = useState(() => localStorage.getItem('alibaby.guideCol') !== '0')
-  const colMode = colMode0 && !land // paysage : toujours la page entière, en plein écran
+  const colMode = land || colMode0 // paysage : toujours une colonne à la largeur de l'écran, en plein écran
   const [extra, setExtra] = useState(1)
-  const zoom = (colMode ? COL_ZOOM : 1) * extra
+  const zoom = (colMode ? (land ? LAND_COL_ZOOM : COL_ZOOM) : 1) * extra
   const [links, setLinks] = useState<PageLink[]>([])
   useEffect(() => {
     const on = () => setLand(!portrait())
@@ -382,6 +383,7 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
     const dx = e.changedTouches[0].clientX - st.x
     const dy = e.changedTouches[0].clientY - st.y
     if (Date.now() - st.t > 800 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+    if (land) return dx < 0 ? stepNext() : stepPrev() // paysage : colonne par colonne
     if (dx < 0 && st.atR && at < book.pages.length - 1) onAt(at + 1)
     else if (dx > 0 && st.atL && at > 0) onAt(at - 1)
   }
@@ -396,7 +398,20 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
   const goSide = (k: 0 | 1) => {
     const el = box.current
     if (!el) return
-    el.scrollTo({ left: k ? el.scrollWidth - el.clientWidth : 0, behavior: 'smooth' })
+    el.scrollTo({ left: k ? el.scrollWidth - el.clientWidth : 0, top: 0, behavior: 'smooth' })
+  }
+  // Paysage : colonne de gauche → colonne de droite → page suivante (et l'inverse en arrière).
+  const startRight = useRef(false)
+  const stepNext = () => {
+    if (side === 0) return goSide(1)
+    if (at < book.pages.length - 1) onAt(at + 1)
+  }
+  const stepPrev = () => {
+    if (side === 1) return goSide(0)
+    if (at > 0) {
+      startRight.current = true
+      onAt(at - 1)
+    }
   }
   useEffect(() => {
     const el = box.current
@@ -413,12 +428,15 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
       try {
         const doc = await getDoc()
         if (dead || !canvas.current || !box.current) return
-        const w = land ? (await fitWidth(doc, at + 1, box.current.clientWidth, box.current.clientHeight)) * extra : Math.max(200, box.current.clientWidth) * zoom
+        const w = Math.max(200, box.current.clientWidth) * zoom
         task = await renderPage(doc, at + 1, canvas.current, w)
         const ls = await pageLinks(doc, at + 1, w)
         if (!dead) setLinks(ls)
         // Nouvelle page : on repart en haut de la colonne de gauche.
-        box.current?.scrollTo({ left: 0, top: 0 })
+        // (en revenant en arrière en paysage : directement sur la colonne de droite).
+        const el = box.current
+        if (el) el.scrollTo({ left: startRight.current ? el.scrollWidth - el.clientWidth : 0, top: 0 })
+        startRight.current = false
       } catch (e) {
         if (!dead) setErr(e instanceof Error ? e.message : String(e))
       }
@@ -451,10 +469,10 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
       </div>
       {land && (
         <>
-          <button className="fs-btn fs-nav fs-l" disabled={!prev} aria-label="Page précédente" onClick={() => onAt(at - 1)}>‹</button>
-          <button className="fs-btn fs-nav fs-r" disabled={!next} aria-label="Page suivante" onClick={() => onAt(at + 1)}>›</button>
+          <button className="fs-btn fs-nav fs-l" disabled={!prev && side === 0} aria-label="Colonne précédente" onClick={stepPrev}>‹</button>
+          <button className="fs-btn fs-nav fs-r" disabled={!next && side === 1} aria-label="Colonne suivante" onClick={stepNext}>›</button>
           <button className="fs-btn fs-x" aria-label="Fermer le livre" onClick={onClose}>✕</button>
-          <span className="fs-pg">{label(p, at)}</span>
+          <span className="fs-pg">{label(p, at)} · colonne {side + 1}/2</span>
         </>
       )}
       {!land && <div className="g-pnav">

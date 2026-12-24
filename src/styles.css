@@ -1105,3 +1105,6 @@ button.list-head h2 { flex: 1; margin: 0; }
 .fs-r { right: max(12px, env(safe-area-inset-right)); }
 .fs-x { top: 10px; right: max(12px, env(safe-area-inset-right)); width: 42px; height: 42px; font-size: 20px; }
 .fs-pg { position: fixed; z-index: 45; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(20, 22, 28, 0.45); color: #fff; font: 600 12px system-ui; padding: 4px 10px; border-radius: 99px; pointer-events: none; }
+/* Paysage : une colonne à la fois ; les glissements horizontaux tournent les colonnes */
+.g-view.fs .g-canvas { display: block; touch-action: pan-y pinch-zoom; scroll-snap-type: none; }
+.g-view.fs .g-snap { display: none; }
