@@ -108,8 +108,8 @@ export default function App() {
 
   // Tableur Google : renvoyé quelques secondes après chaque changement (saisie locale ou reçue de l'autre téléphone).
   useEffect(() => {
-    if (logged) schedulePushSheet(sorted, s.settings, liveMeasures(s.measures))
-  }, [logged, sorted, s.settings, s.measures])
+    if (logged) schedulePushSheet(sorted, s.settings, liveMeasures(s.measures), Object.values(s.diapers ?? {}))
+  }, [logged, sorted, s.settings, s.measures, s.diapers])
 
   // Geste / bouton « retour » : ferme la fiche, puis replie le bandeau biberon, sinon met l'appli en arrière-plan.
   const back = useRef<() => boolean>(() => false)

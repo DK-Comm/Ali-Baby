@@ -11,6 +11,7 @@ export type VoiceAction =
   | { kind: 'flag'; flag: 'stool' | 'urine' | 'vitD' | 'navel' }
   | { kind: 'temp'; c: number }
   | { kind: 'note'; text: string }
+  | { kind: 'diaper'; pee: boolean; poo: boolean }
 
 const UNITS: Record<string, number> = {
   zéro: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10,
@@ -81,8 +82,17 @@ export const parseVoice = (input: string): VoiceAction[] => {
       out.push({ kind: 'breastStart', side: m[1] && m[1].startsWith('droit') ? 'R' : 'L' })
   }
 
-  if (/\b(?:selles?|caca|popo)\b/.test(t)) out.push({ kind: 'flag', flag: 'stool' })
-  if (/\b(?:urines?|pipi|couche mouillée)\b/.test(t)) out.push({ kind: 'flag', flag: 'urine' })
+  // « couche caca », « couche pipi », « couche les deux » : couche notée à part, hors repas
+  const cm = t.match(/\bcouche\b(.*)/)
+  if (cm) {
+    const rest = cm[1]
+    const poo = /caca|selle|popo|les (?:deux|2)\b/.test(rest)
+    const pee = /pipi|urine|mouillée|les (?:deux|2)\b/.test(rest) || !poo
+    out.push({ kind: 'diaper', pee, poo })
+  } else {
+    if (/\b(?:selles?|caca|popo)\b/.test(t)) out.push({ kind: 'flag', flag: 'stool' })
+    if (/\b(?:urines?|pipi)\b/.test(t)) out.push({ kind: 'flag', flag: 'urine' })
+  }
   if (/\bvitamine(?: d| dé)?\b|\bvit d\b/.test(t)) out.push({ kind: 'flag', flag: 'vitD' })
   if (/\bnombril\b/.test(t)) out.push({ kind: 'flag', flag: 'navel' })
 
@@ -108,5 +118,6 @@ export const actionLabel = (a: VoiceAction): string => {
     case 'flag': return { stool: '💩 Selle', urine: '💧 Urine', vitD: '☀️ Vitamine D', navel: '🩹 Nombril' }[a.flag]
     case 'temp': return `🌡 ${String(a.c).replace('.', ',')} °C`
     case 'note': return `📝 « ${a.text} »`
+    case 'diaper': return `🧷 Couche ${a.pee && a.poo ? 'pipi + caca' : a.poo ? 'caca' : 'pipi'}`
   }
 }

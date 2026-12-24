@@ -28,6 +28,11 @@ describe('commandes vocales', () => {
     expect(parseVoice('fin sein')).toEqual([{ kind: 'breastStop' }])
     expect(parseVoice('fin de la tétée')).toEqual([{ kind: 'breastStop' }])
   })
+  it('couche', () => {
+    expect(parseVoice('couche caca')).toEqual([{ kind: 'diaper', pee: false, poo: true }])
+    expect(parseVoice('couche les deux')).toEqual([{ kind: 'diaper', pee: true, poo: true }])
+    expect(parseVoice('couche mouillée')).toEqual([{ kind: 'diaper', pee: true, poo: false }])
+  })
   it('température, vitamine, note', () => {
     expect(parseVoice('température 37,2')).toEqual([{ kind: 'temp', c: 37.2 }])
     expect(parseVoice('température trente-sept virgule cinq')).toEqual([{ kind: 'temp', c: 37.5 }])

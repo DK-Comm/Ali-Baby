@@ -1,6 +1,7 @@
 // Remplissage automatique du tableur Google : l'appli envoie le journal complet au script
 // Apps Script attaché au tableur (google-sheet/Code.gs), qui réécrit les onglets. Envoi idempotent.
 import { growthTable, Measure } from './growth/model'
+import { Diaper, diaperTable } from './diaper/model'
 import { Feed, Settings } from './model'
 import { CHECK_COLUMNS, journalTable, synthTable } from './rows'
 
@@ -37,7 +38,7 @@ const hash = (s: string): string => {
   return String(h)
 }
 
-export const pushSheet = async (sorted: Feed[], settings: Settings, measures: Measure[], force = false): Promise<void> => {
+export const pushSheet = async (sorted: Feed[], settings: Settings, measures: Measure[], force = false, diapers: Diaper[] = []): Promise<void> => {
   if (!settings.sheetUrl) return
   const body = JSON.stringify({
     key: settings.sheetKey,
@@ -46,6 +47,7 @@ export const pushSheet = async (sorted: Feed[], settings: Settings, measures: Me
     journal: journalTable(sorted, settings),
     synth: synthTable(sorted, settings),
     growth: growthTable(measures, settings.birthDate),
+    diapers: diaperTable(diapers),
   })
   const h = hash(settings.sheetUrl + body)
   if (!force && localStorage.getItem(HASH_KEY) === h) return
@@ -62,7 +64,7 @@ export const pushSheet = async (sorted: Feed[], settings: Settings, measures: Me
 }
 
 /** Envoi différé de quelques secondes, pour regrouper les modifications rapprochées. */
-export const schedulePushSheet = (sorted: Feed[], settings: Settings, measures: Measure[]) => {
+export const schedulePushSheet = (sorted: Feed[], settings: Settings, measures: Measure[], diapers: Diaper[] = []) => {
   clearTimeout(timer)
-  if (settings.sheetUrl) timer = setTimeout(() => void pushSheet(sorted, settings, measures), 4000)
+  if (settings.sheetUrl) timer = setTimeout(() => void pushSheet(sorted, settings, measures, false, diapers), 4000)
 }

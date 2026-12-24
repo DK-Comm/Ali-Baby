@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { checkRepo, getJson, GhError, listData, Profile, putJson } from './github'
 import { Measure } from './growth/model'
+import type { Diaper } from './diaper/model'
 import { DEFAULT_SETTINGS, Feed, mergeFeeds, monthKey, newId, Settings } from './model'
 
 export interface SyncState {
@@ -22,6 +23,7 @@ export interface State {
   feeds: Record<string, Feed>
   measures: Record<string, Measure> // silo Poids : mesures de croissance (fichier growth.json)
   carnet: Record<string, CarnetCell> // carnet de vaccination : une valeur par case (fichier carnet.json)
+  diapers: Record<string, Diaper> // journal des couches (fichier diapers.json)
   dirty: string[] // fichiers à pousser : 'YYYY-MM.json' ou 'settings.json'
   shas: Record<string, string> // dernier sha vu par fichier distant
   reminders: number[] // rappels avant le prochain biberon, en minutes (0 = à l'heure) — propres à ce téléphone, donc à chaque parent
@@ -56,6 +58,7 @@ const load = (): State => {
     feeds: {},
     measures: {},
     carnet: {},
+    diapers: {},
     dirty: [],
     shas: {},
     reminders: [15, 10, 5, 0],
@@ -167,6 +170,7 @@ export const connectGithub = async (owner: string, repo: string, token: string):
   const files = new Set<string>([...state.dirty, 'settings.json', ...Object.values(state.feeds).map(fileOf)])
   if (Object.keys(state.measures).length) files.add('growth.json')
   if (Object.keys(state.carnet).length) files.add(CARNET_FILE)
+  if (Object.keys(state.diapers ?? {}).length) files.add(DIAPER_FILE)
   set({ profile: p, shas: {}, dirty: [...files] })
   await syncNow()
 }
@@ -260,8 +264,10 @@ export const resetData = () => {
   for (const f of Object.values(state.feeds)) feeds[f.id] = { ...f, deleted: true, updatedAt: now }
   const measures: Record<string, Measure> = {}
   for (const m of Object.values(state.measures)) measures[m.id] = { ...m, deleted: true, updatedAt: now }
-  const files = new Set([...state.dirty, 'settings.json', 'growth.json', ...Object.values(state.feeds).map(fileOf)])
-  set({ feeds, measures, settings: { ...state.settings, resetAt: now, weightG: null, updatedAt: now }, dirty: [...files] })
+  const diapers: Record<string, Diaper> = {}
+  for (const d of Object.values(state.diapers ?? {})) diapers[d.id] = { ...d, deleted: true, updatedAt: now }
+  const files = new Set([...state.dirty, 'settings.json', 'growth.json', ...(Object.keys(state.diapers ?? {}).length ? ['diapers.json'] : []), ...Object.values(state.feeds).map(fileOf)])
+  set({ feeds, measures, diapers, settings: { ...state.settings, resetAt: now, weightG: null, updatedAt: now }, dirty: [...files] })
   void syncNow()
 }
 
@@ -279,6 +285,29 @@ export const saveMeasure = (m: Measure) => {
 export const deleteMeasure = (id: string) => {
   const m = state.measures[id]
   if (m) saveMeasure({ ...m, deleted: true })
+}
+
+// ---------- Journal des couches ----------
+
+const DIAPER_FILE = 'diapers.json'
+
+export const saveDiaper = (d: Diaper) => {
+  const prev = state.diapers?.[d.id]
+  const next: Diaper = { ...d, author: d.author || prev?.author || state.profile?.name || '', updatedAt: new Date().toISOString() }
+  set({ diapers: { ...(state.diapers ?? {}), [next.id]: next }, dirty: markDirty(DIAPER_FILE) })
+  void syncNow()
+}
+export const newDiaper = (pee: boolean, poo: boolean, at = new Date()): Diaper => ({
+  id: newId(),
+  ts: at.toISOString(),
+  pee,
+  poo,
+  author: state.profile?.name ?? '',
+  updatedAt: at.toISOString(),
+})
+export const deleteDiaper = (id: string) => {
+  const d = state.diapers?.[id]
+  if (d) saveDiaper({ ...d, deleted: true })
 }
 
 // ---------- Carnet de vaccination ----------
@@ -346,6 +375,18 @@ const syncFile = async (p: Profile, file: string, attempt = 0): Promise<void> =>
     const differs = Object.keys(state.carnet).length !== Object.keys(theirs).length || Object.entries(state.carnet).some(([k, c]) => theirs[k]?.at !== c.at)
     if (differs && Object.keys(state.carnet).length) sha = await putOrRetry(p, file, state.carnet, sha, attempt)
     if (JSON.stringify(state.carnet) === sent) set({ dirty: state.dirty.filter((d) => d !== file) })
+  } else if (file === DIAPER_FILE) {
+    const remoteList = (remote?.data as unknown as Diaper[] | undefined) ?? []
+    const merged = { ...(state.diapers ?? {}) }
+    for (const d of remoteList) if (!merged[d.id] || d.updatedAt > merged[d.id].updatedAt) merged[d.id] = d
+    set({ diapers: merged })
+    const order = () => Object.values(state.diapers ?? {}).sort((a, b) => a.ts.localeCompare(b.ts) || a.id.localeCompare(b.id))
+    const mine = order()
+    const sent = JSON.stringify(mine)
+    const remoteById = new Map(remoteList.map((d) => [d.id, d.updatedAt]))
+    if (mine.length > 0 && (mine.length !== remoteList.length || mine.some((d) => remoteById.get(d.id) !== d.updatedAt)))
+      sha = await putOrRetry(p, file, mine, sha, attempt)
+    if (JSON.stringify(order()) === sent) set({ dirty: state.dirty.filter((x) => x !== file) })
   } else if (file === GROWTH_FILE) {
     const remoteList = (remote?.data as unknown as Measure[] | undefined) ?? []
     const merged = { ...state.measures }

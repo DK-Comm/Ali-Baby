@@ -16,7 +16,7 @@ const listeners = new Set<() => void>()
 /** Ouvre l'écoute (bouton micro, tuile Android…). */
 export const openVoice = () => listeners.forEach((l) => l())
 
-const EXAMPLES = ['biberon 90', 'il a bu 70', 'reste 20', 'début sein gauche', 'fin sein', 'urine et selle', 'vitamine D', 'température 37,2', 'note : …']
+const EXAMPLES = ['biberon 90', 'il a bu 70', 'reste 20', 'début sein gauche', 'fin sein', 'urine et selle', 'couche caca', 'vitamine D', 'température 37,2', 'note : …']
 
 export function VoiceSheet({ onClose }: { onClose?: () => void }) {
   const [step, setStep] = useState<Step | null>(null)

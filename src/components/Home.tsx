@@ -1,3 +1,4 @@
+import { DiaperCard } from '../diaper/Diapers'
 import { AlarmWarning } from './AlarmCheck'
 import { lastIntake, bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, fmtMl, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useEffect, useState } from 'react'
@@ -225,6 +226,13 @@ interface HomeProps {
   goSettings: () => void
 }
 
+/** Carte Couches (nouvelle) : glissée après « Biberons à venir » dans un ordre déjà personnalisé. */
+const withDiapers = (o: string[]) => {
+  if (o.includes('diapers')) return o
+  const i = o.indexOf('upcoming')
+  return i < 0 ? ['diapers', ...o] : [...o.slice(0, i + 1), 'diapers', ...o.slice(i + 1)]
+}
+
 export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const today = dayKey(now)
   const rows = rowsForDay(sorted, today, s.settings.intervalMin)
@@ -319,6 +327,11 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           <Upcoming s={s} sorted={sorted} now={now} folded={s.upcomingOpen === false} />
         </>
       ),
+    },
+    {
+      id: 'diapers',
+      title: 'Couches',
+      node: <DiaperCard s={s} sorted={sorted} now={now} />,
     },
     {
       id: 'today',
@@ -436,7 +449,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
 
       <SortableCards
         cards={cards.filter((c) => !s.homeHidden.includes(c.id))}
-        order={s.homeOrder.length ? s.homeOrder : ['next', 'upcoming', 'today', 'chart', 'list']}
+        order={withDiapers(s.homeOrder.length ? s.homeOrder : ['next', 'upcoming', 'diapers', 'today', 'chart', 'list'])}
         onOrder={setHomeOrder}
         editing={editing}
         onRemove={(id) => setHomeHidden([...s.homeHidden, id])}

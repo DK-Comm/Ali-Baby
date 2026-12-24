@@ -18,6 +18,7 @@
 var JOURNAL_TAB = 'Ali-Baby';
 var SYNTH_TAB = 'Synthèse par jour';
 var GROWTH_TAB = 'Croissance';
+var DIAPER_TAB = 'Couches';
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -31,7 +32,7 @@ function doPost(e) {
     else if (key !== p.key) return out({ ok: false, error: 'clé refusée' });
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var tabs = [JOURNAL_TAB, SYNTH_TAB, GROWTH_TAB];
+    var tabs = [JOURNAL_TAB, SYNTH_TAB, GROWTH_TAB, DIAPER_TAB];
     var resetAt = p.resetAt || '';
     var known = props.getProperty('RESET_AT') || '';
     // Un téléphone pas encore au courant de la réinitialisation ne doit pas réécrire l'ancien journal.
@@ -48,6 +49,7 @@ function doPost(e) {
     writeTable(ss, JOURNAL_TAB, p.journal, p.checkColumns || [], frozen(0));
     writeTable(ss, SYNTH_TAB, p.synth, [], frozen(1));
     if (p.growth) writeTable(ss, GROWTH_TAB, p.growth, [], frozen(2));
+    if (p.diapers && p.diapers.rows.length) writeTable(ss, DIAPER_TAB, p.diapers, ['Pipi', 'Caca'], frozen(3));
     return out({ ok: true, rows: p.journal.rows.length, archived: frozen(0) });
   } catch (err) {
     return out({ ok: false, error: String(err) });

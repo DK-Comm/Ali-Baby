@@ -1,3 +1,4 @@
+import { StoolCard } from '../diaper/Diapers'
 import { useState } from 'react'
 import { addDays, bottleGivers, breastSecs, dayKey, dayStart, dayTotals, Feed, fmtDuration, fmtMin, fmtMl, isOpen, mlParts, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
 import { ChartView, State, setStatsOrder, setStatsView } from '../store'
@@ -326,6 +327,10 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
                 },
               ]
             : []),
+          {
+            id: 'stool',
+            node: <StoolCard s={s} sorted={sorted} now={now} />,
+          },
           {
             id: 'pred',
             node: (

@@ -1,5 +1,5 @@
 // Applique les actions vocales à la session du moment (ou en crée une), comme le ferait le bandeau.
-import { blankFeed, deleteFeed, getState, saveFeed } from '../store'
+import { blankFeed, deleteDiaper, deleteFeed, getState, newDiaper, saveDiaper, saveFeed } from '../store'
 import { bottlesOf, Feed, isActive, liveFeeds, stopBreast, tapBreast, withBottles } from '../model'
 import type { VoiceAction } from './parse'
 
@@ -7,6 +7,16 @@ const RECENT_MS = 3600000
 
 /** Enregistre les actions ; renvoie de quoi annuler. */
 export const applyVoice = (actions: VoiceAction[], at = new Date()): (() => void) => {
+  // Couche : enregistrée à part ; le reste suit (repas)
+  const dps = actions.filter((a) => a.kind === 'diaper')
+  const made = dps.map((a) => {
+    const d = newDiaper(a.kind === 'diaper' && a.pee, a.kind === 'diaper' && a.poo, at)
+    saveDiaper(d)
+    return d.id
+  })
+  actions = actions.filter((a) => a.kind !== 'diaper')
+  if (!actions.length) return () => made.forEach(deleteDiaper)
+
   const st = getState()
   const sorted = liveFeeds(st.feeds)
   const last = sorted[sorted.length - 1]
@@ -65,6 +75,8 @@ export const applyVoice = (actions: VoiceAction[], at = new Date()): (() => void
       case 'temp':
         f = { ...cur, tempC: a.c }
         break
+      case 'diaper':
+        break
       case 'note':
         f = { ...cur, notes: cur.notes ? `${cur.notes} · ${a.text}` : a.text }
         break
@@ -75,6 +87,7 @@ export const applyVoice = (actions: VoiceAction[], at = new Date()): (() => void
   saveFeed(saved)
   // Si un nouveau biberon a été ouvert alors que la session récente avait encore un chrono, celui-ci reste tel quel.
   return () => {
+    made.forEach(deleteDiaper)
     if (created) deleteFeed(saved.id)
     if (before && before.id === saved.id) saveFeed(before)
   }

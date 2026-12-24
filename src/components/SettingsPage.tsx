@@ -171,7 +171,7 @@ export function SettingsPage({ s }: { s: State }) {
           </div>
         )}
         <div className="row">
-          {st.sheetUrl && <button className="btn grow" onClick={() => void pushSheet(sorted, st, liveMeasures(s.measures), true)}>Envoyer maintenant</button>}
+          {st.sheetUrl && <button className="btn grow" onClick={() => void pushSheet(sorted, st, liveMeasures(s.measures), true, Object.values(s.diapers ?? {}))}>Envoyer maintenant</button>}
           <button className="btn grow" disabled={!sorted.length} onClick={() => void exportXlsx(sorted, st)}>Sauvegarde .xlsx</button>
         </div>
       </div>
