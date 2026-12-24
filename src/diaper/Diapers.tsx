@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { deleteDiaper, newDiaper, saveDiaper, State } from '../store'
 import { Feed, hhmm } from '../model'
-import { COLORS, Diaper, fmtHours, fmtSince, RELIABLE_N, SIZES, stoolStats, TEXTURES } from './model'
+import { COLORS, Diaper, fmtHours, fmtSince, RELIABLE_N, SIZES, stoolStats, TEXTURES, URINE_COLORS, URINE_SIZES } from './model'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const toLocal = (iso: string) => {
@@ -29,6 +29,26 @@ export function DiaperSheet({ d, onClose }: { d: Diaper; onClose: () => void }) 
             </button>
           ))}
         </div>
+        {d.pee && (
+          <>
+            <div className="dp-lbl">Urine : couleur</div>
+            <div className="dp-chips">
+              {URINE_COLORS.map((c) => (
+                <button key={c.id} className={d.urineColor === c.id ? 'on' : ''} aria-pressed={d.urineColor === c.id} onClick={() => set({ urineColor: d.urineColor === c.id ? null : c.id })}>
+                  <i className="dp-dot" style={{ background: c.css }} />
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="dp-lbl">Urine : quantité</div>
+            <div className="dp-chips">
+              {URINE_SIZES.map((c) => (
+                <button key={c.id} className={d.urineSize === c.id ? 'on' : ''} aria-pressed={d.urineSize === c.id} onClick={() => set({ urineSize: d.urineSize === c.id ? null : c.id })}>{c.label}</button>
+              ))}
+            </div>
+            {d.urineColor === 'foncee' && <div className="note warn">Urine foncée : surveille l’hydratation. Si les couches restent peu mouillées, appelez Info-Santé 811.</div>}
+          </>
+        )}
         {d.poo && (
           <>
             <div className="dp-lbl">Couleur</div>
@@ -127,7 +147,7 @@ export function StoolCard({ s, sorted, now }: { s: State; sorted: Feed[]; now: D
       </div>
       {st.wetPerDay != null && st.wetPerDay < 6 && <div className="note warn" style={{ marginTop: 8 }}>Moins de 6 couches mouillées par jour en moyenne : vérifiez que chaque couche est notée. Si c’est réel, appelez Info-Santé 811.</div>}
       <div className="st-tl" aria-label="Frise des selles et pipis">
-        {meals.filter((f) => f.stool).map((f) => <i key={f.id} className="m" style={{ left: pos(new Date(f.ts).getTime()) }} title={`selle (case du repas) ${hhmm(f.ts)}`} />)}
+        {meals.filter((f) => f.stool).map((f) => <i key={f.id} className="m" style={{ left: pos(new Date(f.ts).getTime()), ...(f.stoolInfo?.color && { background: COLORS.find((c) => c.id === f.stoolInfo?.color)?.css, height: `${sizeH(f.stoolInfo?.size)}%` }) }} title={`selle (case du repas) ${hhmm(f.ts)}`} />)}
         {meals.filter((f) => f.urine).map((f) => <i key={'mu' + f.id} className="u" style={{ left: pos(new Date(f.ts).getTime()) }} />)}
         {pees.map((d) => <i key={'u' + d.id} className="u" style={{ left: pos(new Date(d.ts).getTime()) }} />)}
         {poo.map((d) => <i key={d.id} className="p" style={{ left: pos(new Date(d.ts).getTime()), height: `${sizeH(d.size)}%`, background: COLORS.find((c) => c.id === d.color)?.css }} />)}

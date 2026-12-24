@@ -358,7 +358,7 @@ function SkinCard({ s }: { s: State }) {
       <div className="skins" role="radiogroup" aria-label="Thème">
         {SKINS.map((k) => (
           <button key={k.id} role="radio" aria-checked={s.skin === k.id} className={s.skin === k.id ? 'on' : ''} onClick={() => setSkin(k.id)}>
-            <i style={{ background: k.bg }}>{k.icon}</i>
+            <i style={{ background: k.bg }} />
             {k.label}
           </button>
         ))}

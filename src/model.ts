@@ -31,7 +31,12 @@ export interface Feed {
   updatedAt: string
   deleted?: boolean
   latch?: Latch | null // échelle LATCH de la tétée (facultative)
+  stoolInfo?: StoolInfo | null // détail de la selle (appui long sur « Selle »)
+  urineInfo?: UrineInfo | null // détail de l'urine (appui long sur « Urine »)
 }
+
+export interface StoolInfo { color?: string | null; texture?: string | null; size?: string | null }
+export interface UrineInfo { color?: string | null; size?: string | null }
 
 /** Échelle LATCH (Jensen 1994) : 5 critères notés 0, 1 ou 2. */
 export interface Latch {

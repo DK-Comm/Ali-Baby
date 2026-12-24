@@ -13,6 +13,8 @@ export interface Diaper {
   color?: PooColor | null
   texture?: PooTexture | null
   size?: PooSize | null
+  urineColor?: string | null
+  urineSize?: string | null
   author: string
   updatedAt: string
   deleted?: boolean
@@ -26,6 +28,17 @@ export const COLORS: { id: PooColor; label: string; css: string; alert?: 'urgent
   { id: 'noir', label: 'Noir', css: '#222', alert: 'urgent' },
   { id: 'blanc', label: 'Blanc / gris', css: '#e8e8e8', alert: 'consult' },
 ]
+export const URINE_COLORS: { id: string; label: string; css: string; alert?: boolean }[] = [
+  { id: 'claire', label: 'Claire', css: '#fbf3c4' },
+  { id: 'foncee', label: 'Foncée', css: '#e9c43a', alert: true },
+  { id: 'rosee', label: 'Rosée', css: 'repeating-linear-gradient(45deg,#f2b28a 0 4px,#fff 4px 8px)' },
+]
+export const URINE_SIZES: { id: string; label: string }[] = [
+  { id: 'petite', label: 'Petite' },
+  { id: 'moyenne', label: 'Moyenne' },
+  { id: 'lourde', label: 'Lourde' },
+]
+
 export const TEXTURES: { id: PooTexture; label: string }[] = [
   { id: 'liquide', label: 'Liquide' },
   { id: 'molle', label: 'Molle' },
@@ -53,7 +66,7 @@ const events = (diapers: Diaper[], feeds: Feed[], kind: 'poo' | 'pee'): Ev[] => 
   for (const f of feeds) {
     if (f.deleted || !(kind === 'poo' ? f.stool : f.urine)) continue
     const at = new Date(f.ts).getTime()
-    if (!out.some((e) => e.source === 'couche' && Math.abs(e.at - at) < SAME)) out.push({ at, source: 'repas' })
+    if (!out.some((e) => e.source === 'couche' && Math.abs(e.at - at) < SAME)) out.push({ at, source: 'repas', size: kind === 'poo' ? (f.stoolInfo?.size as PooSize | undefined) : null })
   }
   return out.sort((a, b) => a.at - b.at)
 }
@@ -91,14 +104,14 @@ export const RELIABLE_N = 20
 
 /** Onglet « Couches » du tableur et de l'export. */
 export const diaperTable = (diapers: Diaper[]) => ({
-  headers: ['Date', 'Heure', 'Pipi', 'Caca', 'Couleur', 'Texture', 'Quantité', 'Saisi par'],
+  headers: ['Date', 'Heure', 'Pipi', 'Caca', 'Couleur', 'Texture', 'Quantité', 'Urine : couleur', 'Urine : quantité', 'Saisi par'],
   rows: diapers
     .filter((d) => !d.deleted)
     .sort((a, b) => a.ts.localeCompare(b.ts))
     .map((d) => {
       const t = new Date(d.ts)
       const p = (n: number) => String(n).padStart(2, '0')
-      return [`${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`, `${p(t.getHours())}:${p(t.getMinutes())}`, d.pee, d.poo, d.color ?? '', d.texture ?? '', d.size ?? '', d.author] as (string | boolean)[]
+      return [`${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`, `${p(t.getHours())}:${p(t.getMinutes())}`, d.pee, d.poo, d.color ?? '', d.texture ?? '', d.size ?? '', d.urineColor ?? '', d.urineSize ?? '', d.author] as (string | boolean)[]
     }),
 })
 

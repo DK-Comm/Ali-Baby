@@ -18,7 +18,7 @@ export const buildWorkbook = (sorted: Feed[], settings: Settings): XLSX.WorkBook
   XLSX.utils.book_append_sheet(wb, sheet(journalTable(sorted, settings), [12, 10, 14, 10, 7, 15, 14, 14, 15, 12, 15, 16, 18, 18, 15, 6, 6, 6, 8, 14, 40, 12]), 'Journal')
   XLSX.utils.book_append_sheet(wb, sheet(synthTable(sorted, settings), [12, 9, 9, 13, 20, 12, 11, 17, 16]), 'Synthèse par jour')
   const dt = diaperTable(Object.values(getState().diapers ?? {}))
-  if (dt.rows.length) XLSX.utils.book_append_sheet(wb, sheet(dt, [12, 7, 6, 6, 10, 11, 10, 12]), 'Couches')
+  if (dt.rows.length) XLSX.utils.book_append_sheet(wb, sheet(dt, [12, 7, 6, 6, 10, 11, 10, 14, 14, 12]), 'Couches')
   return wb
 }
 

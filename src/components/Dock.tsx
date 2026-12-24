@@ -1,3 +1,4 @@
+import { COLORS, SIZES, TEXTURES, URINE_COLORS, URINE_SIZES } from '../diaper/model'
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bottle, bottlesOf, breastSecs, dutyNames, EXTRA_ML, sameName, Feed, fmtDur, hhmm, isActive, nextFeedAt, predictNext, stopBreast, tapBreast, warmSec, withBottles, withBreast } from '../model'
 import { dictate } from '../speech'
@@ -26,13 +27,73 @@ const QUICK: { key: 'urine' | 'stool' | 'vitD' | 'navel'; label: string }[] = [
   { key: 'vitD', label: 'Vit. D' },
   { key: 'navel', label: 'Nombril' },
 ]
-export type Extra = Pick<Feed, 'urine' | 'stool' | 'vitD' | 'navel' | 'notes' | 'tempC'>
-const NO_EXTRA: Extra = { urine: false, stool: false, vitD: false, navel: false, notes: '', tempC: null }
+export type Extra = Pick<Feed, 'urine' | 'stool' | 'vitD' | 'navel' | 'notes' | 'tempC' | 'stoolInfo' | 'urineInfo'>
+const NO_EXTRA: Extra = { urine: false, stool: false, vitD: false, navel: false, notes: '', tempC: null, stoolInfo: null, urineInfo: null }
+
+const LABELS: Record<string, string> = { jaune: 'jaune', vert: 'vert', brun: 'brun', rouge: 'rouge', noir: 'noir', blanc: 'blanc', claire: 'claire', foncee: 'foncée', rosee: 'rosée' }
+const infoLabel = (i?: { color?: string | null; size?: string | null } | null) => (i?.color ? LABELS[i.color] ?? i.color : i?.size ?? '')
+
+/** Bulle flottante (appui long sur Selle ou Urine) : couleur, texture, quantité. Chaque touche enregistre. */
+function DetailBubble({ kind, rect, v, onChange, onClose }: { kind: 'stool' | 'urine'; rect: DOMRect; v: Extra; onChange: (p: Partial<Extra>) => void; onClose: () => void }) {
+  const stool = kind === 'stool'
+  const info = (stool ? v.stoolInfo : v.urineInfo) ?? {}
+  const set = (p: Record<string, string | null>) => onChange(stool ? { stoolInfo: { ...v.stoolInfo, ...p } } : { urineInfo: { ...v.urineInfo, ...p } })
+  const pick = (k: string, id: string) => set({ [k]: (info as Record<string, string | null | undefined>)[k] === id ? null : id })
+  const colors = stool ? COLORS : URINE_COLORS
+  const sizes = stool ? SIZES : URINE_SIZES
+  const col = colors.find((c) => c.id === info.color) as { alert?: unknown } | undefined
+  const arrow = Math.min(window.innerWidth - 30, Math.max(20, rect.left + rect.width / 2 - 9))
+  return (
+    <div className="db-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="db" role="dialog" aria-label={stool ? 'Détail de la selle' : 'Détail de l’urine'} style={{ bottom: window.innerHeight - rect.top + 12 }}>
+        <i className="db-arrow" style={{ left: arrow - 10 }} />
+        <div className="db-h">{stool ? '💩 Selle' : '💧 Urine'}</div>
+        <div className="dp-lbl">Couleur</div>
+        <div className="db-sw">
+          {colors.map((c) => (
+            <button key={c.id} className={info.color === c.id ? 'on' : ''} aria-pressed={info.color === c.id} onClick={() => pick('color', c.id)}>
+              <i style={{ background: c.css }} />
+              {c.label.replace(' / gris', '')}
+            </button>
+          ))}
+        </div>
+        {stool && (
+          <>
+            <div className="dp-lbl">Texture</div>
+            <div className="db-chips">
+              {TEXTURES.map((c) => <button key={c.id} className={v.stoolInfo?.texture === c.id ? 'on' : ''} aria-pressed={v.stoolInfo?.texture === c.id} onClick={() => pick('texture', c.id)}>{c.label}</button>)}
+            </div>
+          </>
+        )}
+        <div className="dp-lbl">Quantité</div>
+        <div className="db-sz">
+          {sizes.map((c, i) => (
+            <button key={c.id} className={info.size === c.id ? 'on' : ''} aria-pressed={info.size === c.id} onClick={() => pick('size', c.id)}>
+              <b style={{ width: 10 + i * 6, height: 10 + i * 6, background: stool ? '#c9a35a' : '#8fc1ff' }} />
+              {c.label}
+            </button>
+          ))}
+        </div>
+        {stool && col?.alert === 'urgent' && <div className="note warn">Selles rouges ou noires : elles peuvent contenir du sang. Appelez Info-Santé 811.</div>}
+        {stool && col?.alert === 'consult' && <div className="note warn">Selles décolorées : consultez rapidement un médecin (Guide p. 281).</div>}
+        {!stool && info.color === 'foncee' && <div className="note warn">Urine foncée : surveille l’hydratation. Si les couches restent peu mouillées, appelez Info-Santé 811.</div>}
+        {!stool && info.color === 'rosee' && <div className="note">Taches rosées ou orangées : souvent des cristaux d’urate, sans gravité les premiers jours. Si ça persiste, parlez-en au médecin.</div>}
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn danger" onClick={() => { onChange(stool ? { stool: false, stoolInfo: null } : { urine: false, urineInfo: null }); onClose() }}>Retirer</button>
+          <button className="cta grow" onClick={onClose}>✓ OK</button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 /** Cases, température et observation (saisie ou dictée) : toujours visibles dans le bandeau. */
 function Extras({ v, onChange }: { v: Extra; onChange: (p: Partial<Extra>) => void }) {
   const [rec, setRec] = useState(false)
   const [tempOpen, setTempOpen] = useState(false)
+  const [bubble, setBubble] = useState<{ kind: 'stool' | 'urine'; rect: DOMRect } | null>(null)
+  const press = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const fired = useRef(false)
   const [text, setText] = useState(v.notes)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => setText(v.notes), [v.notes])
@@ -56,13 +117,47 @@ function Extras({ v, onChange }: { v: Extra; onChange: (p: Partial<Extra>) => vo
   return (
     <>
       <div className="quick" role="group" aria-label="Cases de la session">
-        {QUICK.map((q) => (
-          <button key={q.key} role="checkbox" aria-checked={v[q.key]} className={`qchip${v[q.key] ? ' on' : ''}`} onClick={() => onChange({ [q.key]: !v[q.key] })}>{q.label}</button>
-        ))}
+        {QUICK.map((q) => {
+          const long = q.key === 'stool' || q.key === 'urine'
+          const badge = q.key === 'stool' && v.stool ? infoLabel(v.stoolInfo) : q.key === 'urine' && v.urine ? infoLabel(v.urineInfo) : ''
+          return (
+            <button
+              key={q.key}
+              role="checkbox"
+              aria-checked={v[q.key]}
+              className={`qchip${v[q.key] ? ' on' : ''}`}
+              onClick={() => {
+                if (fired.current) { fired.current = false; return }
+                onChange({ [q.key]: !v[q.key] })
+              }}
+              {...(long && {
+                onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+                  const el = e.currentTarget
+                  fired.current = false
+                  clearTimeout(press.current)
+                  press.current = setTimeout(() => {
+                    fired.current = true
+                    navigator.vibrate?.(30)
+                    if (!v[q.key]) onChange({ [q.key]: true })
+                    setBubble({ kind: q.key as 'stool' | 'urine', rect: el.getBoundingClientRect() })
+                  }, 500)
+                },
+                onPointerUp: () => clearTimeout(press.current),
+                onPointerLeave: () => clearTimeout(press.current),
+                onPointerCancel: () => clearTimeout(press.current),
+                onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+              })}
+            >
+              {q.label}
+              {badge && <i className="qbadge">{badge}</i>}
+            </button>
+          )
+        })}
         <button className={`qchip${v.tempC != null ? ' on' : ''}`} aria-expanded={tempOpen} aria-label="Température" onClick={() => { if (v.tempC == null) setTemp(37); setTempOpen(!tempOpen) }}>
           {tempTxt ?? 'Temp.'}
         </button>
       </div>
+      {bubble && <DetailBubble kind={bubble.kind} rect={bubble.rect} v={v} onChange={onChange} onClose={() => setBubble(null)} />}
       {tempOpen && (
         <div className="row between temp-row">
           <button className="btn" onClick={() => { setTemp(null); setTempOpen(false) }}>Effacer</button>
@@ -335,6 +430,8 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
     ...(draft.navel && { navel: true }),
     ...(draft.notes && { notes: draft.notes }),
     ...(draft.tempC != null && { tempC: draft.tempC }),
+    ...(draft.stool && draft.stoolInfo && { stoolInfo: draft.stoolInfo }),
+    ...(draft.urine && draft.urineInfo && { urineInfo: draft.urineInfo }),
   })
   // Pendant l'heure qui suit le dernier biberon, sein et complément se rattachent à la même session.
   const recent = last && now.getTime() - new Date(last.ts).getTime() < RECENT_MS ? last : null
