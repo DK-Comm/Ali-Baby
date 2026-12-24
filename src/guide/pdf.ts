@@ -1,0 +1,53 @@
+// Lecture du PDF avec pdf.js (chargé seulement quand on ouvre le Guide).
+import type { RawItem, RawPage } from './engine'
+
+type PdfDoc = import('pdfjs-dist/types/src/display/api').PDFDocumentProxy
+
+let lib: Promise<typeof import('pdfjs-dist/legacy/build/pdf.mjs')> | null = null
+const pdfjs = () =>
+  (lib ??= Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')]).then(([m, w]) => {
+    m.GlobalWorkerOptions.workerSrc = w.default
+    return m
+  }))
+
+export const openPdf = async (data: ArrayBuffer): Promise<PdfDoc> => {
+  const m = await pdfjs()
+  // pdf.js garde le tableau : on lui passe une copie pour conserver l'original (stocké sur le téléphone).
+  return m.getDocument({ data: new Uint8Array(data.slice(0)), isEvalSupported: false }).promise
+}
+
+/** Morceaux de texte positionnés de chaque page, avec progression. */
+export const extractPages = async (doc: PdfDoc, onProgress?: (done: number, total: number) => void): Promise<RawPage[]> => {
+  const out: RawPage[] = []
+  for (let i = 1; i <= doc.numPages; i++) {
+    const pg = await doc.getPage(i)
+    const tc = await pg.getTextContent()
+    const items: RawItem[] = []
+    for (const t of tc.items) {
+      if (!('str' in t)) continue
+      const tr = t.transform as number[]
+      items.push([t.str, Math.round(tr[4] * 10) / 10, Math.round(tr[5] * 10) / 10, Math.round(Math.hypot(tr[2], tr[3]) * 10) / 10, Math.abs(tr[1]) > 0.01 ? 1 : 0])
+    }
+    out.push({ items })
+    pg.cleanup()
+    if (i % 10 === 0 || i === doc.numPages) onProgress?.(i, doc.numPages)
+  }
+  return out
+}
+
+/** Dessine la page (1 = première) dans le canevas, à la largeur demandée en pixels CSS. */
+export const renderPage = async (doc: PdfDoc, num: number, canvas: HTMLCanvasElement, cssWidth: number) => {
+  const pg = await doc.getPage(num)
+  const base = pg.getViewport({ scale: 1 })
+  const dpr = Math.min(3, window.devicePixelRatio || 1)
+  const vp = pg.getViewport({ scale: (cssWidth / base.width) * dpr })
+  canvas.width = Math.floor(vp.width)
+  canvas.height = Math.floor(vp.height)
+  canvas.style.width = `${cssWidth}px`
+  canvas.style.height = `${Math.floor(vp.height / dpr)}px`
+  const task = pg.render({ canvasContext: canvas.getContext('2d')!, viewport: vp })
+  await task.promise
+  return task
+}
+
+export type { PdfDoc }

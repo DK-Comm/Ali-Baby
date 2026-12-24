@@ -27,6 +27,7 @@ export interface State {
   alarmOpen: boolean // réglages d'alarme dépliés dans la carte Prochain biberon — propre à ce téléphone
   dockOpen: boolean // bandeau biberon déplié ou replié — propre à ce téléphone
   homeOrder: string[] // ordre des cartes de l'accueil — propre à ce téléphone
+  navSlots: string[] // 4 raccourcis de la barre du bas (autour du cadran) — propre à ce téléphone
   theme: 'auto' | 'light' | 'dark' // propre à ce téléphone
   statsViews: Record<string, ChartView> // vue de chaque graphe de l'onglet Stats — propre à ce téléphone
   chartView: ChartView // vue du graphe « Consommation du jour » — propre à ce téléphone
@@ -57,6 +58,7 @@ const load = (): State => {
     alarmOpen: true,
     listOpen: true,
     homeOrder: [],
+    navSlots: ['journal', 'stats', 'growth', 'guide'],
     theme: 'auto',
     chartView: 'frise',
     statsViews: {},
@@ -167,6 +169,7 @@ export const setDockOpen = (open: boolean) => set({ dockOpen: open })
 export const setAlarmOpen = (open: boolean) => set({ alarmOpen: open })
 export const setListOpen = (open: boolean) => set({ listOpen: open })
 export const setHomeOrder = (order: string[]) => set({ homeOrder: order })
+export const setNavSlots = (slots: string[]) => set({ navSlots: slots.slice(0, 4) })
 
 /** Bascule clair / sombre à partir du thème réellement affiché. */
 export const setChartView = (v: ChartView) => set({ chartView: v })

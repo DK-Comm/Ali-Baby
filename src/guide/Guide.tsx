@@ -1,0 +1,272 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ageDays } from '../model'
+import { dictate } from '../speech'
+import type { State } from '../store'
+import { Book, buildBook, highlight, makeSearcher, Result, search, Searcher, suggestions } from './engine'
+import { extractPages, openPdf, PdfDoc, renderPage } from './pdf'
+import { kvDel, kvGet, kvSet } from './storage'
+
+// Retour Android : ferme la page ouverte avant de quitter l'onglet.
+export const guideBack: { current: () => boolean } = { current: () => false }
+
+let docCache: Promise<PdfDoc> | null = null
+const getDoc = () =>
+  (docCache ??= kvGet<ArrayBuffer>('pdf').then((buf) => {
+    if (!buf) throw new Error('Livre introuvable sur ce téléphone')
+    return openPdf(buf)
+  }))
+
+type Phase = { k: 'load' } | { k: 'empty'; error?: string } | { k: 'import'; done: number; total: number } | { k: 'ready'; book: Book }
+
+export function Guide({ s }: { s: State }) {
+  const [phase, setPhase] = useState<Phase>({ k: 'load' })
+  useEffect(() => {
+    kvGet<Book>('book')
+      .then((b) => setPhase(b ? { k: 'ready', book: b } : { k: 'empty' }))
+      .catch(() => setPhase({ k: 'empty' }))
+  }, [])
+
+  const importFile = async (file: File) => {
+    try {
+      setPhase({ k: 'import', done: 0, total: 0 })
+      const buf = await file.arrayBuffer()
+      const doc = await openPdf(buf)
+      const raw = await extractPages(doc, (done, total) => setPhase({ k: 'import', done, total }))
+      const book = buildBook(raw, file.name.replace(/\.pdf$/i, ''))
+      if (book.pages.filter((p) => p.text.length > 40).length < 5) throw new Error('Ce PDF ne contient pas de texte lisible.')
+      await kvSet('pdf', buf)
+      await kvSet('book', book)
+      docCache = Promise.resolve(doc)
+      setPhase({ k: 'ready', book })
+    } catch (e) {
+      setPhase({ k: 'empty', error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  const remove = async () => {
+    if (!confirm('Retirer le livre de ce téléphone ? Tu pourras le réimporter.')) return
+    await kvDel('pdf')
+    await kvDel('book')
+    docCache = null
+    setPhase({ k: 'empty' })
+  }
+
+  if (phase.k === 'ready') return <Reader s={s} book={phase.book} onRemove={remove} />
+  return (
+    <div className="page guide">
+      <div className="topbar">
+        <div>
+          <h1>Guide</h1>
+          <div className="sub">Mieux vivre avec notre enfant</div>
+        </div>
+      </div>
+      {phase.k === 'load' && <div className="muted">Ouverture…</div>}
+      {phase.k === 'empty' && (
+        <div className="card g-import">
+          <div className="g-book" aria-hidden="true">📘</div>
+          <b>Importer le livre</b>
+          <p className="muted">Choisis le PDF dans les fichiers du téléphone. Il reste sur ce téléphone : rien n'est envoyé.</p>
+          <label className="btn primary g-pick">
+            Choisir le PDF
+            <input type="file" accept="application/pdf,.pdf" hidden onChange={(e) => e.target.files?.[0] && void importFile(e.target.files[0])} />
+          </label>
+          {phase.error && <p className="g-err">{phase.error}</p>}
+        </div>
+      )}
+      {phase.k === 'import' && (
+        <div className="card">
+          <div className="g-lbl">Import en cours</div>
+          <div className="g-bar"><i style={{ width: `${phase.total ? (phase.done / phase.total) * 100 : 3}%` }} /></div>
+          <div className="muted g-sm">{phase.total ? `Lecture des pages · ${phase.done} / ${phase.total}` : 'Ouverture du PDF…'}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => void }) {
+  const S: Searcher = useMemo(() => makeSearcher(book), [book])
+  const [q, setQ] = useState('')
+  const [res, setRes] = useState<Result | null>(null)
+  const [view, setView] = useState<number | null>(null) // page ouverte (position dans le PDF)
+  const [rec, setRec] = useState(false)
+  const [more, setMore] = useState<string | null>(null) // entrée d'index dépliée
+  const run = (text: string) => {
+    setQ(text)
+    setRes(text.trim() ? search(S, text) : null)
+  }
+  guideBack.current = () => {
+    if (view != null) {
+      setView(null)
+      return true
+    }
+    return false
+  }
+  useEffect(() => () => void (guideBack.current = () => false), [])
+
+  const openPrinted = (n: number) => {
+    const at = S.byPrinted.get(n)
+    if (at != null) setView(at)
+  }
+  if (view != null) return <Viewer book={book} at={view} onAt={setView} onClose={() => setView(null)} />
+
+  const age = ageDays(s.settings.birthDate, new Date())
+  const sugg = suggestions(age)
+  const printed = book.pages.filter((p) => p.n != null).length
+  return (
+    <div className="page guide">
+      <div className="topbar">
+        <div>
+          <h1>Guide</h1>
+          <div className="sub">{printed} pages · hors ligne</div>
+        </div>
+      </div>
+      <form
+        className="g-search"
+        onSubmit={(e) => {
+          e.preventDefault()
+          run(q)
+        }}
+      >
+        <span aria-hidden="true">🔍</span>
+        <input value={q} onChange={(e) => run(e.target.value)} placeholder="Pose ta question…" enterKeyHint="search" aria-label="Question" />
+        {q && (
+          <button type="button" className="g-x" aria-label="Effacer" onClick={() => run('')}>
+            ×
+          </button>
+        )}
+        <button
+          type="button"
+          className={`g-mic${rec ? ' on' : ''}`}
+          aria-label="Dicter la question"
+          onClick={async () => {
+            setRec(true)
+            try {
+              const said = await dictate()
+              if (said) run(said)
+            } finally {
+              setRec(false)
+            }
+          }}
+        >
+          🎤
+        </button>
+      </form>
+      {res && (
+        <>
+          <div className="muted g-sm g-meta">
+            {res.hits.length} passage{res.hits.length > 1 ? 's' : ''}
+            {res.extra.length > 0 && (
+              <>
+                {' '}· aussi cherché : <b>{res.extra.slice(0, 4).join(', ')}</b>
+              </>
+            )}
+          </div>
+          {res.index.length > 0 && (
+            <div className="g-idx">
+              <div className="g-lbl">📑 Dans l'index du livre</div>
+              {res.index.map(({ entry }) => (
+                <div key={entry.term} className="g-ie">
+                  <div className="g-term">
+                    <b>{entry.term}</b>
+                    {entry.pages.map((n) => (
+                      <button key={n} className="g-pg" onClick={() => openPrinted(n)}>p. {n}</button>
+                    ))}
+                  </div>
+                  {(more === entry.term ? entry.subs : entry.subs.slice(0, 4)).map((sub) => (
+                    <div key={sub.label} className="g-sub">
+                      <span>– {sub.label}</span>
+                      {sub.pages.map((n) => (
+                        <button key={n} className="g-pg" onClick={() => openPrinted(n)}>p. {n}</button>
+                      ))}
+                    </div>
+                  ))}
+                  {entry.subs.length > 4 && more !== entry.term && (
+                    <button className="g-more" onClick={() => setMore(entry.term)}>+ {entry.subs.length - 4} autres</button>
+                  )}
+                  {entry.see.length > 0 && (
+                    <div className="g-sub muted">
+                      voir aussi :
+                      {entry.see.map((v) => (
+                        <button key={v} className="g-see" onClick={() => run(v)}>{v}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {res.hits.length > 0 && <div className="g-lbl g-pad">Passages dans le texte</div>}
+          {res.hits.map((h) => (
+            <button key={h.at} className="g-res" onClick={() => setView(h.at)}>
+              <div className="g-rh">
+                <span className="g-pgb">{h.n != null ? `p. ${h.n}` : `page ${h.at + 1}`}</span>
+                <span className="g-ch">{[h.chapter, h.title].filter(Boolean).join(' · ')}</span>
+                {h.fromIndex && <span className="g-star">★ index</span>}
+              </div>
+              <div className="g-tx">
+                {highlight(h.snippet, res.stems).map((p, i) => (p.hit ? <mark key={i}>{p.t}</mark> : <span key={i}>{p.t}</span>))}
+              </div>
+            </button>
+          ))}
+          {!res.hits.length && !res.index.length && <div className="muted g-pad">Rien trouvé dans le livre. Essaie d'autres mots.</div>}
+        </>
+      )}
+      <div className="g-lbl g-pad">Questions proposées{age != null ? ` · ${age < 60 ? `${Math.floor(age / 7)} semaines` : `${Math.floor(age / 30.4)} mois`}` : ''}</div>
+      <div className="g-chips">
+        {sugg.map((x) => (
+          <button key={x.label} onClick={() => run(x.q)}>{x.label}</button>
+        ))}
+      </div>
+      <button className="g-remove muted" onClick={onRemove}>Retirer le livre de ce téléphone</button>
+    </div>
+  )
+}
+
+function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at: number) => void; onClose: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState(1)
+  const [err, setErr] = useState('')
+  const p = book.pages[at]
+  useEffect(() => {
+    let task: { cancel: () => void } | null = null
+    let dead = false
+    void (async () => {
+      try {
+        const doc = await getDoc()
+        if (dead || !canvas.current || !box.current) return
+        task = await renderPage(doc, at + 1, canvas.current, Math.max(200, box.current.clientWidth - 2) * zoom)
+      } catch (e) {
+        if (!dead) setErr(e instanceof Error ? e.message : String(e))
+      }
+    })()
+    return () => {
+      dead = true
+      task?.cancel()
+    }
+  }, [at, zoom])
+  const prev = at > 0 ? book.pages[at - 1] : null
+  const next = at < book.pages.length - 1 ? book.pages[at + 1] : null
+  const label = (pg: typeof p | null, i: number) => (pg?.n != null ? `p. ${pg.n}` : `page ${i + 1}`)
+  return (
+    <div className="page guide g-view">
+      <div className="g-vh">
+        <button className="g-back" onClick={onClose}>‹ Résultats</button>
+        <b>{label(p, at)}</b>
+        <span className="muted g-sm g-vt">{p.title || p.chapter}</span>
+      </div>
+      <div className="g-canvas" ref={box}>
+        <canvas ref={canvas} />
+        {err && <div className="g-err">{err}</div>}
+      </div>
+      <div className="g-pnav">
+        <button disabled={!prev} onClick={() => onAt(at - 1)}>‹ {prev ? label(prev, at - 1) : ''}</button>
+        <div className="g-zoom">
+          <button aria-label="Dézoomer" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.6))}>−</button>
+          <button aria-label="Zoomer" disabled={zoom >= 2.8} onClick={() => setZoom((z) => Math.min(2.8, z + 0.6))}>+</button>
+        </div>
+        <button disabled={!next} onClick={() => onAt(at + 1)}>{next ? label(next, at + 1) : ''} ›</button>
+      </div>
+    </div>
+  )
+}

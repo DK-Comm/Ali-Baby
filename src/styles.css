@@ -596,3 +596,82 @@ button.list-head h2 { flex: 1; margin: 0; }
 .sp-q.w b { color: #e0605a; }
 .sp-q.act { border-color: var(--accent); }
 .dock .sp-kv.warm { margin-top: 10px; }
+/* Guide : livre importé sur le téléphone, recherche et lecture */
+.guide .g-import { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.g-book { font-size: 46px; }
+.g-import b { font-size: 18px; }
+.g-import p { font-size: 14px; line-height: 1.4; max-width: 300px; }
+.g-pick { background: var(--accent); color: #fff; width: 100%; text-align: center; cursor: pointer; }
+.g-err { color: #e0605a; font-size: 14px; }
+.g-lbl { font-size: 12px; font-weight: 650; color: var(--text-2); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px; }
+.g-pad { margin: 6px 4px 0; }
+.g-sm { font-size: 13px; }
+.g-bar { height: 8px; background: var(--surface-2); border-radius: 9px; overflow: hidden; margin: 6px 0 8px; }
+.g-bar i { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+.g-search { display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1.5px solid var(--accent); border-radius: 16px; padding: 6px 6px 6px 14px; }
+.g-search input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 16px; color: var(--text); padding: 8px 0; outline: none; }
+.g-x { font-size: 22px; color: var(--text-2); padding: 0 6px; }
+.g-mic { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); font-size: 18px; flex: none; }
+.g-mic.on { background: #e0605a; }
+.g-meta { margin: -4px 4px 0; }
+.g-idx { background: color-mix(in srgb, #f0c040 12%, var(--surface)); border: 1px solid color-mix(in srgb, #f0c040 40%, transparent); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.g-idx .g-lbl { margin: 0; }
+.g-term b { font-size: 16.5px; margin-right: 4px; }
+.g-sub { font-size: 14.5px; margin: 5px 0 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.g-pg { background: var(--accent); color: #fff; font-weight: 700; font-size: 12.5px; padding: 3px 9px; border-radius: 999px; margin-left: 4px; }
+.g-see { color: var(--accent); border: 1px solid var(--accent); font-weight: 600; font-size: 12.5px; padding: 2px 9px; border-radius: 999px; }
+.g-res { display: block; width: 100%; text-align: left; background: var(--surface); border-radius: 16px; padding: 12px 14px; color: var(--text); }
+.g-rh { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.g-pgb { background: var(--accent); color: #fff; font-weight: 800; font-size: 13px; padding: 3px 9px; border-radius: 999px; flex: none; }
+.g-ch { flex: 1; min-width: 0; font-size: 13px; color: var(--text-2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-star { font-size: 12px; color: #d9a520; font-weight: 700; flex: none; }
+.g-tx { font-size: 14.5px; line-height: 1.45; }
+.g-tx mark { background: color-mix(in srgb, #f0c040 40%, transparent); color: var(--text); border-radius: 3px; padding: 0 1px; }
+.g-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.g-chips button { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; font-size: 14px; color: var(--accent); font-weight: 600; }
+.g-remove { font-size: 13px; text-decoration: underline; margin: 18px auto 4px; }
+.g-vh { display: flex; align-items: baseline; gap: 10px; padding: 2px 4px; }
+.g-back { color: var(--accent); font-weight: 650; font-size: 15px; }
+.g-vh b { font-size: 20px; }
+.g-vt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-canvas { overflow: auto; border-radius: 10px; background: #fff; max-height: 70vh; touch-action: pan-x pan-y pinch-zoom; }
+.g-canvas canvas { display: block; }
+.g-pnav { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.g-pnav > button { color: var(--accent); font-weight: 650; font-size: 15px; min-width: 80px; padding: 8px 4px; }
+.g-pnav > button:last-child { text-align: right; }
+.g-pnav button:disabled { opacity: 0.3; }
+.g-zoom { display: flex; gap: 8px; }
+.g-zoom button { width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); font-size: 20px; font-weight: 700; color: var(--text); }
+/* Barre du bas : 4 raccourcis + cadran au centre ; appui long 3 s pour réorganiser */
+.nav.nav5 { grid-template-columns: repeat(5, 1fr); position: relative; z-index: 40; }
+.nav5 button { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.nav5 .dial-tab { align-self: start; justify-self: center; width: 58px; height: 58px; margin-top: -22px; border-radius: 50%; background: var(--accent); color: #fff; border: 4px solid var(--surface); padding: 0; display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
+.nav5 .dial-tab svg { width: 28px; height: 28px; }
+.nav5 .dial-tab.on { transform: rotate(45deg); }
+.nav5 button.holding { background: var(--accent-soft); color: var(--text); }
+.hold-ring { position: absolute; inset: -2px; margin: auto; width: 54px; height: 54px; pointer-events: none; transform: rotate(-90deg); }
+.hold-ring circle { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 120; stroke-dashoffset: 120; animation: holdfill 3s linear forwards; }
+@keyframes holdfill { to { stroke-dashoffset: 0; } }
+.nav5 button.wiggle { animation: wig 0.22s infinite alternate; border: 1px dashed var(--line); }
+.nav5 button.picked, .nav-tray button.picked { background: var(--accent-soft); color: var(--text); border: 1.5px solid var(--accent); animation: none; }
+@keyframes wig { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+.nav-edit { position: relative; z-index: 41; background: var(--surface); border-top: 1px solid var(--line); padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
+.nav-edit-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--text-2); }
+.nav-edit-h .btn { padding: 8px 14px; }
+.nav-tray { display: flex; gap: 8px; flex-wrap: wrap; }
+.nav-tray button { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: var(--surface-2); font-size: 13.5px; font-weight: 600; color: var(--text); touch-action: none; border: 1px solid transparent; }
+.nav-tray svg { width: 18px; height: 18px; }
+.nav-ghost { position: fixed; z-index: 60; transform: translate(-50%, -70%); pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 10px; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--accent); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); font-size: 12px; color: var(--text); }
+.nav-ghost svg { width: 22px; height: 22px; }
+.dial-veil { position: fixed; inset: 0; z-index: 35; background: rgba(0, 0, 0, 0.62); display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(env(safe-area-inset-bottom) + 92px); animation: fadein 0.15s; }
+@keyframes fadein { from { opacity: 0; } }
+.dial { position: relative; width: min(88vw, 360px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, var(--surface) 0 56%, color-mix(in srgb, var(--surface) 70%, transparent) 57%); border: 1px solid var(--line); animation: dialin 0.18s ease-out; }
+@keyframes dialin { from { transform: scale(0.7); opacity: 0; } }
+.dial-btn { position: absolute; transform: translate(-50%, -50%); width: 76px; height: 76px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text); }
+.dial-btn svg { width: 25px; height: 25px; }
+.dial-btn small { font-size: 11.5px; font-weight: 650; color: var(--text-2); }
+.dial-btn.on { border-color: var(--accent); color: var(--accent); }
+.dial-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 36%; aspect-ratio: 1; border-radius: 50%; background: var(--accent); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 25%, transparent); }
+.dial-center span { font-size: 38px; line-height: 1.1; }
+.nav5 .dial-tab.on { color: #fff; }
+.g-more { color: var(--accent); font-weight: 650; font-size: 13.5px; margin: 6px 0 0 8px; }
