@@ -22,6 +22,37 @@ import com.getcapacitor.annotation.PermissionCallback;
 @CapacitorPlugin(name = "BottleAlarm", permissions = { @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }) })
 public class AlarmPlugin extends Plugin {
 
+    /** Commande vocale demandée par la tuile ? (lu puis remis à zéro). */
+    @PluginMethod
+    public void takeVoice(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("voice", MainActivity.pendingVoice);
+        MainActivity.pendingVoice = false;
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getContext().getSystemService(Context.KEYGUARD_SERVICE);
+        ret.put("locked", km != null && km.isKeyguardLocked());
+        call.resolve(ret);
+    }
+
+    /** Fin de la commande vocale : l'appli ne reste plus par-dessus l'écran verrouillé, et s'efface si le téléphone l'est. */
+    @PluginMethod
+    public void voiceDone(PluginCall call) {
+        android.app.Activity a = getActivity();
+        if (a instanceof MainActivity) {
+            a.runOnUiThread(() -> {
+                ((MainActivity) a).showOverLock(false);
+                android.app.KeyguardManager km = (android.app.KeyguardManager) a.getSystemService(Context.KEYGUARD_SERVICE);
+                if (km != null && km.isKeyguardLocked()) a.moveTaskToBack(true);
+            });
+        }
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        if (MainActivity.pendingVoice) notifyListeners("voice", new JSObject(), true);
+    }
+
     @PluginMethod
     public void schedule(PluginCall call) {
         Double at = call.getDouble("at");

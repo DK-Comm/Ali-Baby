@@ -14,6 +14,7 @@ import { Growth } from './growth/Growth'
 import { Guide, guideBack } from './guide/Guide'
 import { CarnetTab, carnetBack } from './carnet/Carnet'
 import { Allait } from './allait/Allait'
+import { VoiceSheet } from './voice/VoiceSheet'
 import { Nav, navBack, Tab } from './components/Nav'
 import { liveMeasures } from './growth/model'
 import { justUpdated } from './liveUpdate'
@@ -185,6 +186,7 @@ export default function App() {
       {tab === 'guide' && <Guide s={s} />}
       {tab === 'carnet' && <CarnetTab s={s} onExit={() => setTab('home')} />}
       {tab === 'allait' && <Allait s={s} />}
+      <VoiceSheet />
       {(tab === 'home' || editing) && (
         <Dock s={s} sorted={sorted} now={now} onStart={start} open={s.dockOpen} onOpen={setDockOpen} editing={editing} onEditEnd={() => setEditing(null)} />
       )}

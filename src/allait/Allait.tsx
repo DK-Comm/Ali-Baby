@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { blankFeed, saveFeed, State } from '../store'
+import { MicButton } from '../voice/VoiceSheet'
 import { breastSecs, dayKey, Feed, fmtDur, fmtMin, hhmm, Latch, latchScore, liveFeeds, Side, stopBreast, tapBreast, withBottles } from '../model'
 
 /** Pendant l'heure qui suit le dernier biberon, la tétée se rattache à la même session (comme dans le bandeau). */
@@ -115,6 +116,7 @@ export function Allait({ s }: { s: State }) {
           <h1>Allaitement</h1>
           <div className="sub">Aujourd’hui : {todays.length} tétée{todays.length > 1 ? 's' : ''} · {fmtMin(todayMin)}</div>
         </div>
+        <MicButton />
       </div>
 
       <div className="card al-chrono">

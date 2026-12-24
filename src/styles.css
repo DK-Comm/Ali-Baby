@@ -942,3 +942,27 @@ button.list-head h2 { flex: 1; margin: 0; }
 .al-badge { border-radius: 999px; padding: 4px 10px; background: #7b4fc9; color: #fff; font-weight: 800; font-size: 13px; }
 .al-badge.empty { background: transparent; border: 1.5px dashed #b89af0; color: #7b4fc9; font-weight: 700; }
 .al-badge.run { background: #efe6ff; color: #7b4fc9; }
+
+/* ===================== Commandes vocales ===================== */
+.mic-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 19px; display: grid; place-items: center; flex: none; }
+.dock.closed { position: relative; }
+.mic-btn.in-band { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; font-size: 16px; }
+.vs-veil { position: fixed; inset: 0; z-index: 80; background: rgba(10, 14, 22, 0.6); display: flex; align-items: flex-end; justify-content: center; }
+.vs-sheet { width: 100%; max-width: 560px; background: var(--surface); border-radius: 26px 26px 0 0; padding: 20px 18px calc(env(safe-area-inset-bottom) + 22px); display: flex; flex-direction: column; gap: 12px; animation: vs-up 0.18s ease-out; }
+@keyframes vs-up { from { transform: translateY(30px); opacity: 0; } }
+.vs-listen { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.vs-mic { width: 84px; height: 84px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 36px; display: grid; place-items: center; animation: vs-pulse 1.4s ease-in-out infinite; }
+@keyframes vs-pulse { 50% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--accent) 18%, transparent); } }
+.vs-ex { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.vs-ex span { background: var(--surface-2); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; color: var(--text-2); }
+.vs-ok { position: relative; overflow: hidden; background: #1f2a3a; color: #fff; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+.vs-ok.saved { background: #1d3b2a; }
+.vs-t { font-weight: 700; font-size: 15px; }
+.vs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vs-chips span { background: rgba(255, 255, 255, 0.12); border-radius: 999px; padding: 5px 10px; font-size: 13px; }
+.vs-act { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; color: #b9c6d8; }
+.vs-act .btn { padding: 7px 12px; font-size: 13px; }
+.vs-act .btn.ghost { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+.vs-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: #8fc1ff; animation: vs-bar 3s linear forwards; }
+@keyframes vs-bar { from { width: 100%; } to { width: 0; } }
+.vs-said { text-align: center; color: var(--text-2); font-size: 13.5px; }

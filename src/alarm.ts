@@ -11,6 +11,9 @@ interface BottleAlarmPlugin {
   stop(): Promise<void>
   status(): Promise<{ ringing: boolean }>
   test(o: { in: number; real?: boolean }): Promise<void>
+  takeVoice(): Promise<{ voice: boolean; locked: boolean }>
+  voiceDone(): Promise<void>
+  addListener(ev: 'voice', cb: () => void): Promise<{ remove: () => Promise<void> }>
   requestNotifications(): Promise<Diagnosis>
   diagnose(): Promise<Diagnosis>
   openSettings(o: { what: SettingKey }): Promise<void>
@@ -273,4 +276,14 @@ export const testReminder = async (sec = 10): Promise<boolean> => {
 export const rescheduleAll = () => {
   lastKey = ''
   if (lastArgs) void scheduleAlarm(...lastArgs)
+}
+
+/** Tuile vocale Android : demandée ? (lu une fois). */
+export const takeVoice = async (): Promise<{ voice: boolean; locked: boolean }> =>
+  Capacitor.isNativePlatform() ? BottleAlarm.takeVoice().catch(() => ({ voice: false, locked: false })) : { voice: false, locked: false }
+export const voiceDone = () => void (Capacitor.isNativePlatform() && BottleAlarm.voiceDone().catch(() => {}))
+export const onVoiceTile = (cb: () => void) => {
+  if (!Capacitor.isNativePlatform()) return () => {}
+  const h = BottleAlarm.addListener('voice', cb).catch(() => null)
+  return () => void h.then((x) => x?.remove())
 }

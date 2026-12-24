@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { SpeechRecognition } from '@capacitor-community/speech-recognition'
 
 /** Dictée vocale en français : renvoie le texte reconnu ('' si rien). */
-export const dictate = async (): Promise<string> => {
+export const dictate = async (prompt?: string, popup = true): Promise<string> => {
   if (Capacitor.isNativePlatform()) {
     const { available } = await SpeechRecognition.available()
     if (!available) throw new Error('Reconnaissance vocale indisponible sur ce téléphone.')
@@ -11,9 +11,9 @@ export const dictate = async (): Promise<string> => {
     const res = await SpeechRecognition.start({
       language: 'fr-FR',
       maxResults: 1,
-      prompt: 'Dicte ton observation',
+      prompt: prompt ?? 'Dicte ton observation',
       partialResults: false,
-      popup: true,
+      popup,
     })
     return res?.matches?.[0] ?? ''
   }

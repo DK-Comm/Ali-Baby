@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bottle, bottlesOf, breastSecs, dutyNames, EXTRA_ML, sameName, Feed, fmtDur, hhmm, isActive, nextFeedAt, predictNext, stopBreast, tapBreast, warmSec, withBottles, withBreast } from '../model'
 import { dictate } from '../speech'
+import { MicButton } from '../voice/VoiceSheet'
 import { blankFeed, deleteFeed, getState, saveFeed, State } from '../store'
 import { BottleSlider, Knob } from './BottleSlider'
 
@@ -130,7 +131,10 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
           <div className="dock-body">{children}</div>
         </>
       ) : (
-        <button className="dock-band" onClick={() => onOpen(true)}>{label}</button>
+        <>
+          <button className="dock-band" onClick={() => onOpen(true)}>{label}</button>
+          {name === 'biberon' && <MicButton className="in-band" />}
+        </>
       )}
     </div>
   )
