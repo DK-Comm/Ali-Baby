@@ -199,7 +199,7 @@ export const blankFeed = (at: Date): Feed => ({
 
 export const saveFeed = (f: Feed) => {
   const prev = state.feeds[f.id]
-  const next: Feed = { ...f, author: prev?.author || f.author || state.profile?.name || '', updatedAt: new Date().toISOString() }
+  const next: Feed = { ...f, author: f.author || prev?.author || state.profile?.name || '', updatedAt: new Date().toISOString() }
   let dirty = markDirty(fileOf(next))
   if (prev && fileOf(prev) !== fileOf(next) && !dirty.includes(fileOf(prev))) dirty = [...dirty, fileOf(prev)]
   set({ feeds: { ...state.feeds, [next.id]: next }, dirty })

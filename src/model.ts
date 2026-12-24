@@ -516,3 +516,37 @@ export const dutyNames = (sorted: Feed[], me: string, now: Date): string[] => {
   const others = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n)
   return [me, ...others].filter(Boolean).slice(0, 2).sort((a, b) => a.localeCompare(b, 'fr'))
 }
+
+/** Anciens prénoms d'un même parent (avant renommage du profil). */
+const AUTHOR_ALIAS: Record<string, string> = { babou: 'Karine' }
+export const authorOf = (name: string) => AUTHOR_ALIAS[name.trim().toLowerCase()] ?? name.trim()
+
+export interface GiverStat {
+  name: string
+  count: number
+  ml: number
+  night: number // biberons donnés entre 21 h et 6 h
+}
+
+/** Qui donne les biberons (sessions avec un biberon terminé ou en cours). Les saisies « Papier » sont comptées à part. */
+export const bottleGivers = (feeds: Feed[]): { givers: GiverStat[]; paper: number; total: number } => {
+  const by = new Map<string, GiverStat>()
+  let paper = 0
+  for (const f of feeds) {
+    if (!bottlesOf(f).some((b) => b.preparedMl > 0)) continue
+    if (!f.author || sameName(f.author, 'Papier')) {
+      paper++
+      continue
+    }
+    const name = authorOf(f.author)
+    const key = name.toLowerCase()
+    const g = by.get(key) ?? { name, count: 0, ml: 0, night: 0 }
+    const h = new Date(f.ts).getHours()
+    g.count++
+    g.ml += f.bottleMl || 0
+    if (h >= 21 || h < 6) g.night++
+    by.set(key, g)
+  }
+  const givers = [...by.values()].sort((a, b) => b.count - a.count)
+  return { givers, paper, total: givers.reduce((s, g) => s + g.count, 0) }
+}

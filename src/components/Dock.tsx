@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
-import { Bottle, bottlesOf, breastSecs, EXTRA_ML, Feed, fmtDur, hhmm, isActive, nextFeedAt, predictNext, stopBreast, tapBreast, warmSec, withBottles, withBreast } from '../model'
+import { Bottle, bottlesOf, breastSecs, dutyNames, EXTRA_ML, sameName, Feed, fmtDur, hhmm, isActive, nextFeedAt, predictNext, stopBreast, tapBreast, warmSec, withBottles, withBreast } from '../model'
 import { dictate } from '../speech'
 import { blankFeed, deleteFeed, getState, saveFeed, State } from '../store'
 import { BottleSlider } from './BottleSlider'
@@ -152,9 +152,10 @@ const toLocalInput = (iso: string) => {
 }
 
 /** En-tête de la fiche : n°, heure (touchée = corrigée), auteur, état. */
-function Head({ no, feed, pill, onTime, onClose }: { no?: number; feed: Feed; pill: string; onTime: (iso: string) => void; onClose?: () => void }) {
+function Head({ no, feed, pill, onTime, onClose, names, onAuthor }: { no?: number; feed: Feed; pill: string; onTime: (iso: string) => void; onClose?: () => void; names?: string[]; onAuthor?: (n: string) => void }) {
   const [edit, setEdit] = useState(false)
   return (
+    <>
     <div className="sp-head">
       {no != null && <span className="sp-no num">{no}</span>}
       {edit ? (
@@ -171,10 +172,21 @@ function Head({ no, feed, pill, onTime, onClose }: { no?: number; feed: Feed; pi
       ) : (
         <button className="sp-time num" aria-label="Corriger l’heure" onClick={() => setEdit(true)}>{hhmm(feed.ts)}</button>
       )}
-      <span className="sp-who">{feed.author}</span>
+      {!(names && onAuthor && names.length > 1) && <span className="sp-who">{feed.author}</span>}
       <span className={`sp-pill${pill === 'en cours' ? ' live' : ''}`}>{pill}</span>
       {onClose && <button className="sp-x" aria-label="Fermer sans enregistrer" onClick={onClose}>✕</button>}
     </div>
+    {names && onAuthor && names.length > 1 && (
+      <div className="sp-by">
+        Donné par
+        <span className="who-seg" role="radiogroup" aria-label="Donné par">
+          {names.map((n) => (
+            <button key={n} type="button" role="radio" aria-checked={sameName(n, feed.author)} className={sameName(n, feed.author) ? 'on' : ''} onClick={() => onAuthor(n)}>{n}</button>
+          ))}
+        </span>
+      </div>
+    )}
+    </>
   )
 }
 
@@ -285,14 +297,19 @@ function Breast({ feed, onTap, onSet }: { feed: Feed | null; onTap?: () => void;
  */
 export function Dock({ s, sorted, now, onStart, open, onOpen, editing, onEditEnd }: Props) {
   const last = sorted[sorted.length - 1]
+  // Choix « Donné par » : ce téléphone, l'autre parent, et l'auteur actuel s'il n'en fait pas partie (« Babou »…).
+  const names = (author: string) => {
+    const base = dutyNames(sorted, s.profile?.name ?? '', now)
+    return author && !sameName(author, 'Papier') && !base.some((n) => sameName(n, author)) ? [...base, author] : base
+  }
   if (editing) {
     const no = sorted.filter((f) => f.ts.slice(0, 10) === editing.ts.slice(0, 10) && f.ts <= editing.ts).length
-    return <Edit key={editing.id} initial={editing} no={no} onClose={onEditEnd} />
+    return <Edit key={editing.id} initial={editing} no={no} onClose={onEditEnd} names={names(editing.author)} />
   }
   if (last && isActive(last)) {
     const idx = bottlesOf(last).findIndex((b) => b.drunkMl == null)
     const no = sorted.filter((f) => f.ts.slice(0, 10) === last.ts.slice(0, 10)).length
-    return <Ongoing key={`${last.id}-${idx}`} feed={last} idx={idx} no={no} open={open} onOpen={onOpen} />
+    return <Ongoing key={`${last.id}-${idx}`} feed={last} idx={idx} no={no} open={open} onOpen={onOpen} names={names(last.author)} />
   }
   return <Idle s={s} sorted={sorted} now={now} last={last} onStart={onStart} open={open} onOpen={onOpen} />
 }
@@ -359,7 +376,7 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
   )
 }
 
-function Ongoing({ feed, idx, no, open, onOpen }: { feed: Feed; idx: number; no: number; open: boolean; onOpen: (o: boolean) => void }) {
+function Ongoing({ feed, idx, no, open, onOpen, names }: { feed: Feed; idx: number; no: number; open: boolean; onOpen: (o: boolean) => void; names: string[] }) {
   const bottles = bottlesOf(feed)
   // Toujours repartir de la version enregistrée : une observation validée juste avant (perte du focus) n'est pas écrasée.
   const latest = (): Feed => getState().feeds[feed.id] ?? feed
@@ -379,7 +396,7 @@ function Ongoing({ feed, idx, no, open, onOpen }: { feed: Feed; idx: number; no:
   }
   return (
     <Shell open={open} onOpen={onOpen} live label={`Session de ${hhmm(feed.ts)} en cours`}>
-      <Head no={no} feed={feed} pill="en cours" onTime={(ts) => saveFeed({ ...latest(), ts })} />
+      <Head no={no} feed={feed} pill="en cours" onTime={(ts) => saveFeed({ ...latest(), ts })} names={names} onAuthor={(author) => saveFeed({ ...latest(), author })} />
       <div className="sp-sec"><Extras v={feed} onChange={(p) => saveFeed({ ...latest(), ...p })} /></div>
       <Bottles
         bottles={bottles}
@@ -414,7 +431,7 @@ function Ongoing({ feed, idx, no, open, onOpen }: { feed: Feed; idx: number; no:
 }
 
 /** Correction d'une session passée : brouillon local, enregistré d'un coup. */
-function Edit({ initial, no, onClose }: { initial: Feed; no: number; onClose: () => void }) {
+function Edit({ initial, no, onClose, names }: { initial: Feed; no: number; onClose: () => void; names: string[] }) {
   const [f, setF] = useState<Feed>(initial)
   const [bottles, setBottles] = useState<Bottle[]>(() => bottlesOf(initial))
   const [sel, setSel] = useState(0)
@@ -427,7 +444,7 @@ function Edit({ initial, no, onClose }: { initial: Feed; no: number; onClose: ()
     <>
       <div className="scrim sp-scrim" onClick={onClose} />
       <Shell open onOpen={(o) => !o && onClose()} icon="✎" name="de correction" label="">
-        <Head no={no} feed={f} pill="modification" onTime={(ts) => setF({ ...f, ts })} onClose={onClose} />
+        <Head no={no} feed={f} pill="modification" onTime={(ts) => setF({ ...f, ts })} onClose={onClose} names={names} onAuthor={(author) => setF({ ...f, author })} />
         <div className="sp-sec"><Extras v={f} onChange={(p) => setF({ ...f, ...p })} /></div>
         <Bottles
           bottles={bottles}

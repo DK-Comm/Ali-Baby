@@ -1,6 +1,6 @@
 import { AlarmWarning } from './AlarmCheck'
 import { bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, fmtMl, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
 import { saveSettings, setAlarmOpen, setListOpen, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
@@ -138,6 +138,21 @@ const CHECKS: { key: 'urine' | 'stool' | 'vitD' | 'navel'; label: string }[] = [
  * Résumé du jour : deux lignes par session (heure, auteur, bu / cases, cumul), une troisième seulement s'il y a
  * un complément, du sein, une température ou une note. Le laps s'affiche entre deux sessions. Le détail est dans le journal.
  */
+/** Temps écoulé depuis le début du dernier biberon, mis à jour chaque seconde. */
+function SinceLast({ ts }: { ts: string }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const sec = Math.max(0, Math.floor((now - new Date(ts).getTime()) / 1000))
+  return (
+    <div className="f-chrono num" aria-live="off">
+      ⏱ depuis le dernier biberon <b>{fmtDur(sec)}</b>
+    </div>
+  )
+}
+
 export function FeedList({ rows, onEdit }: { rows: Row[]; onEdit: (f: Feed) => void }) {
   return (
     <div className="feeds">
@@ -206,6 +221,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const today = dayKey(now)
   const rows = rowsForDay(sorted, today, s.settings.intervalMin)
   const total = rows.length ? rows[rows.length - 1].cumulMl : 0
+  const lastBottle = [...sorted].reverse().find((f) => bottlesOf(f).some((b) => b.preparedMl > 0))
   const reco = recommendedMl(s.settings, now)
   const last = sorted[sorted.length - 1]
   const nextAt = last ? new Date(new Date(last.ts).getTime() + s.settings.intervalMin * 60000) : null
@@ -341,6 +357,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           <span className="tag">{vitD ? 'Vit. D donnée ✓' : 'Vit. D à donner'}</span>
           <svg className="nx-chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </button>
+        {lastBottle && <SinceLast ts={lastBottle.ts} />}
         {!s.listOpen ? (
           <div className="muted list-sum">{rows.length ? `${rows.length} session${rows.length > 1 ? 's' : ''} · ${fmtMl(total)} bus` : 'Rien pour l’instant aujourd’hui.'}</div>
         ) : rows.length ? <FeedList rows={rows} onEdit={onEdit} /> : <div className="muted">Rien pour l’instant aujourd’hui.</div>}

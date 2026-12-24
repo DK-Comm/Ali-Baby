@@ -571,3 +571,18 @@ button.list-head h2 { flex: 1; margin: 0; }
 .list-head[aria-expanded="false"] { margin-bottom: 4px; }
 .list-head[aria-expanded="false"] .nx-chev { transform: rotate(-90deg); }
 .list-sum { font-size: 14px; }
+.f-chrono { display: flex; align-items: center; gap: 10px; margin: 0 6px 8px; color: var(--text-2); font-size: 14px; white-space: nowrap; }
+.f-chrono::before, .f-chrono::after { content: ''; flex: 1; height: 1px; background: var(--frame); }
+.f-chrono b { color: var(--accent); font-size: 19px; letter-spacing: -0.01em; }
+.sp-by { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 13.5px; color: var(--text-2); }
+.who-seg { display: inline-flex; border: 1px solid var(--frame); border-radius: 999px; overflow: hidden; }
+.who-seg button { padding: 6px 14px; font: inherit; font-size: 14px; color: var(--text-2); background: none; border: 0; cursor: pointer; }
+.who-seg button.on { background: var(--accent); color: #fff; font-weight: 650; }
+.giv-row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; }
+.giv-bar { height: 14px; border-radius: 7px; background: var(--surface-2); overflow: hidden; }
+.giv-bar i { display: block; height: 100%; border-radius: 7px; }
+.giv-k { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; text-align: center; }
+.giv-k span { display: flex; flex-direction: column; gap: 2px; }
+.giv-k b { font-size: 16px; white-space: nowrap; }
+.giv-k small { font-size: 12px; }
+.giv-foot { margin-top: 10px; font-size: 12.5px; }

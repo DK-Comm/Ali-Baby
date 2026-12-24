@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addDays, breastSecs, dayKey, dayStart, dayTotals, Feed, fmtDuration, fmtMin, fmtMl, isOpen, mlParts, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
+import { addDays, bottleGivers, breastSecs, dayKey, dayStart, dayTotals, Feed, fmtDuration, fmtMin, fmtMl, isOpen, mlParts, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
 import { ChartView, State, setStatsOrder, setStatsView } from '../store'
 import { SortableCards } from './SortableCards'
 import { BarChart, BarItem, DayChart, Only, PDay, PeriodChart } from './Charts'
@@ -245,6 +245,41 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
               </div>
             ) : null
           )),
+          {
+            id: 'givers',
+            title: 'Biberons · qui les donne',
+            node: (() => {
+              const { givers, paper, total } = bottleGivers(inRange)
+              const nDays = Math.max(1, new Set(inRange.filter((f) => f.author && f.author !== 'Papier').map((f) => dayKey(f.ts))).size)
+              const colors = ['#9b6bd6', 'var(--accent)', '#e0a040']
+              return (
+                <>
+                  <h2>Biberons · qui les donne</h2>
+                  {total === 0 ? (
+                    <div className="muted">Aucun biberon attribué sur la période.</div>
+                  ) : (
+                    <>
+                      {givers.map((g, i) => (
+                        <div key={g.name} className="giv-row">
+                          <b>{g.name}</b>
+                          <div className="giv-bar"><i style={{ width: `${(g.count / total) * 100}%`, background: colors[i % colors.length] }} /></div>
+                          <span className="num">{Math.round((g.count / total) * 100)} % · {g.count}</span>
+                        </div>
+                      ))}
+                      <div className="giv-k">
+                        <span><b className="num">{givers.map((g) => g.night).join(' / ')}</b><small className="muted">nuit 21h-6h</small></span>
+                        <span><b className="num">{givers.map((g) => fmtMl(g.ml)).join(' / ')}</b><small className="muted">lait donné</small></span>
+                        <span><b className="num">{givers.map((g) => (g.count / nDays).toFixed(1).replace('.', ',')).join(' / ')}</b><small className="muted">biberons / jour</small></span>
+                      </div>
+                      <div className="muted giv-foot">
+                        {givers.map((g) => g.name).join(' / ')} · le sein n'est pas compté{paper ? ` · ${paper} biberon${paper > 1 ? 's' : ''} papier non attribué${paper > 1 ? 's' : ''}` : ''}
+                      </div>
+                    </>
+                  )}
+                </>
+              )
+            })(),
+          },
           {
             id: 'avg',
             half: true,
