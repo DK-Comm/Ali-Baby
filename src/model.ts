@@ -18,6 +18,7 @@ export interface Feed {
   breastR?: number // sein droit, secondes cumulées
   breastSide?: Side | null // sein dont le chrono tourne
   breastStart?: string | null // heure de début du chrono en cours
+  breastEnd?: string | null // heure d'arrêt du dernier chrono de sein
   bottles?: Bottle[] // biberon principal + compléments éventuels de la même session
   bottleMl: number // total bu sur la session (dérivé de bottles)
   preparedMl: number | null // total préparé sur la session (dérivé de bottles)
@@ -282,7 +283,33 @@ export const withBreast = (f: Feed, L: number, R: number): Feed => ({
 export const stopBreast = (f: Feed, at: Date): Feed => {
   if (!f.breastStart) return f
   const t = breastSecs(f, at)
-  return { ...withBreast(f, t.L, t.R), breastSide: null, breastStart: null }
+  return { ...withBreast(f, t.L, t.R), breastSide: null, breastStart: null, breastEnd: at.toISOString() }
+}
+
+/** Fin de la dernière tétée d'une session (heure d'arrêt, sinon début + durée). */
+export const breastEndOf = (f: Feed): Date | null => {
+  if (!f.breastMin && !f.breastL && !f.breastR) return null
+  if (f.breastEnd) return new Date(f.breastEnd)
+  const s = breastSecs(f, new Date(f.ts))
+  return new Date(new Date(f.ts).getTime() + (s.L + s.R) * 1000)
+}
+
+/**
+ * Dernière prise pour le chrono « depuis » : le début du dernier biberon, ou la fin de la dernière tétée
+ * si elle est plus récente. Tétée en cours : null + running.
+ */
+export const lastIntake = (sorted: Feed[]): { at: Date; kind: 'biberon' | 'tétée' } | { running: true } | null => {
+  let best: { at: Date; kind: 'biberon' | 'tétée' } | null = null
+  for (const f of sorted) {
+    if (f.breastStart) return { running: true }
+    if (bottlesOf(f).some((b) => b.preparedMl > 0)) {
+      const at = new Date(f.ts)
+      if (!best || at >= best.at) best = { at, kind: 'biberon' }
+    }
+    const e = breastEndOf(f)
+    if (e && (!best || e > best.at)) best = { at: e, kind: 'tétée' }
+  }
+  return best
 }
 
 /** Appui sur le bouton d'un sein : démarre ce côté (en arrêtant l'autre), ou l'arrête s'il tournait. */
