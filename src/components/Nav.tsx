@@ -31,6 +31,21 @@ export const navBack: { current: () => boolean } = { current: () => false }
 export function Nav({ tab, slots: rawSlots, onTab, onBottle }: { tab: Tab; slots: string[]; onTab: (t: Tab) => void; onBottle: () => void }) {
   const slots = cleanSlots(rawSlots)
   const [dial, setDial] = useState(false)
+  // Rotation du cadran (radians), mémorisée sur ce téléphone : on amène l'icône voulue sous le pouce.
+  const STEP = (2 * Math.PI) / SECTIONS.length
+  const [rot, setRot] = useState(() => Number(localStorage.getItem('alibaby.dialRot')) || 0)
+  const [turning, setTurning] = useState(false)
+  const dialRef = useRef<HTMLDivElement>(null)
+  const spin = useRef<{ a: number; r: number; moved: boolean } | null>(null)
+  const angleAt = (x: number, y: number) => {
+    const b = dialRef.current!.getBoundingClientRect()
+    return Math.atan2(y - (b.top + b.height / 2), x - (b.left + b.width / 2))
+  }
+  const settle = (v: number) => {
+    const snapped = Math.round(v / STEP) * STEP
+    setRot(snapped)
+    localStorage.setItem('alibaby.dialRot', String(snapped))
+  }
   const [edit, setEdit] = useState(false)
   const [holding, setHolding] = useState<number | null>(null)
   const [picked, setPicked] = useState<{ from: 'slot' | 'tray'; id: Tab; slot?: number } | null>(null)
@@ -165,15 +180,58 @@ export function Nav({ tab, slots: rawSlots, onTab, onBottle }: { tab: Tab; slots
       )}
       {dial && (
         <div className="dial-veil" onClick={() => setDial(false)}>
-          <div className="dial" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Toutes les sections">
+          <div
+            ref={dialRef}
+            className={`dial${turning ? ' turning' : ''}`}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-label="Toutes les sections (tourner pour déplacer les icônes)"
+            onPointerDown={(e) => {
+              if ((e.target as HTMLElement).closest('.dial-center')) return
+              spin.current = { a: angleAt(e.clientX, e.clientY), r: rot, moved: false }
+            }}
+            onPointerMove={(e) => {
+              const sp = spin.current
+              if (!sp) return
+              let d = angleAt(e.clientX, e.clientY) - sp.a
+              if (d > Math.PI) d -= 2 * Math.PI
+              if (d < -Math.PI) d += 2 * Math.PI
+              if (!sp.moved && Math.abs(d) < 0.12) return
+              if (!sp.moved) {
+                sp.moved = true
+                setTurning(true)
+                ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+              }
+              setRot(sp.r + d)
+            }}
+            onPointerUp={() => {
+              const sp = spin.current
+              if (sp?.moved) {
+                setTurning(false)
+                setRot((v) => {
+                  settle(v)
+                  return v
+                })
+                // le clic qui suit un tour ne doit pas ouvrir une section
+                setTimeout(() => (spin.current = null), 0)
+              } else spin.current = null
+            }}
+            onPointerCancel={() => {
+              spin.current = null
+              setTurning(false)
+              settle(rot)
+            }}
+            onWheel={(e) => settle(rot + Math.sign(e.deltaY) * STEP)}
+          >
             {SECTIONS.map((x, i) => {
-              const a = -Math.PI / 2 + (i * 2 * Math.PI) / SECTIONS.length
+              const a = -Math.PI / 2 + i * STEP + rot
               return (
                 <button
                   key={x.id}
                   className={`dial-btn${tab === x.id ? ' on' : ''}`}
                   style={{ left: `${50 + 38 * Math.cos(a)}%`, top: `${50 + 38 * Math.sin(a)}%` }}
                   onClick={() => {
+                    if (spin.current?.moved) return
                     setDial(false)
                     onTab(x.id)
                   }}
@@ -193,6 +251,7 @@ export function Nav({ tab, slots: rawSlots, onTab, onBottle }: { tab: Tab; slots
               <span aria-hidden="true">🍼</span>
               Biberon
             </button>
+            <div className="dial-hint">Fais tourner le cadran du doigt</div>
           </div>
         </div>
       )}

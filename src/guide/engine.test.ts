@@ -69,3 +69,21 @@ describe('guide', () => {
     expect(snippetOf('a '.repeat(200) + 'les coliques du soir ' + 'b '.repeat(200), ['coliqu'])).toContain('coliques du soir')
   })
 })
+
+describe('guide · mots courts', () => {
+  it('selle trouve « selles », rot ne trouve pas « rotavirus »', () => {
+    const b = buildBook(
+      [
+        { items: [['x', 1, 1, 9, 0] as RawItem] },
+        { items: [['x', 1, 1, 9, 0] as RawItem] },
+        page(1, 'Couches', ['Les selles changent de couleur.', 'a', 'b']),
+        page(2, 'Vaccins', ['Le rotavirus se transmet.', 'a', 'b']),
+        page(3, 'Boire', ['Faire faire son rot.', 'a', 'b']),
+      ],
+      'T',
+    )
+    const S = makeSearcher(b)
+    expect(search(S, 'selle').hits.map((h) => h.n)).toEqual([1])
+    expect(search(S, 'rot').hits.map((h) => h.n)).toEqual([3])
+  })
+})

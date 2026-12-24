@@ -69,7 +69,8 @@ export const stem = (w: string): string => {
   x = x.replace(/e$/, '')
   return x.length >= 7 ? x.slice(0, 6) : x
 }
-const matches = (token: string, st: string) => (st.length <= 4 ? token.replace(/(s|x)$/, '') === st : token.startsWith(st))
+// Racine courte : même racine exigée (selle = selles, rot ≠ rotavirus) ; sinon, début de mot.
+const matches = (token: string, st: string) => (st.length <= 4 ? stem(token) === st : token.startsWith(st))
 
 /** Synonymes du langage courant vers le vocabulaire du livre. */
 export const SYNONYMS: Record<string, string[]> = {
@@ -83,6 +84,10 @@ export const SYNONYMS: Record<string, string[]> = {
   nuit: ['sommeil'],
   reveil: ['sommeil'],
   caca: ['selles'],
+  echarpe: ['porte-bebe'],
+  porte: ['porte-bebe'],
+  tetee: ['allaitement', 'sein', 'boire'],
+  tetees: ['allaitement', 'sein', 'boire'],
   pipi: ['urine'],
   couche: ['couches'],
   rot: ['roter', 'eructation'],
