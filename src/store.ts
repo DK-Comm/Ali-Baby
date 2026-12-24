@@ -37,6 +37,7 @@ export interface State {
   homeOrder: string[] // ordre des cartes de l'accueil — propre à ce téléphone
   navSlots: string[] // 4 raccourcis de la barre du bas (autour du cadran) — propre à ce téléphone
   theme: 'auto' | 'light' | 'dark' // propre à ce téléphone
+  skin: string // thème de couleurs, propre à ce téléphone ('classique', 'sexe', 'rose'…)
   statsViews: Record<string, ChartView> // vue de chaque graphe de l'onglet Stats — propre à ce téléphone
   chartView: ChartView // vue du graphe « Consommation du jour » — propre à ce téléphone
   sync: SyncState
@@ -69,6 +70,7 @@ const load = (): State => {
     homeOrder: [],
     navSlots: ['journal', 'stats', 'growth', 'guide'],
     theme: 'auto',
+    skin: 'classique',
     chartView: 'frise',
     statsViews: {},
     sync: { status: 'idle', lastAt: null, error: null },
@@ -109,17 +111,24 @@ const withWeight = (st: State): State => {
 
 let state = withWeight(load())
 
+const darkMq = matchMedia('(prefers-color-scheme: dark)')
 const applyTheme = () => {
   const root = document.documentElement
   if (state.theme === 'auto') delete root.dataset.theme
   else root.dataset.theme = state.theme
+  const skin = state.skin === 'sexe' ? (state.settings.sex === 'M' ? 'bleu' : state.settings.sex === 'F' ? 'rose' : 'classique') : state.skin || 'classique'
+  if (skin === 'classique') delete root.dataset.skin
+  else root.dataset.skin = skin
+  root.dataset.dark = state.theme === 'dark' || (state.theme === 'auto' && darkMq.matches) ? '1' : '0'
 }
 applyTheme()
+darkMq.addEventListener?.('change', () => applyTheme())
 const listeners = new Set<() => void>()
 
 const set = (patch: Partial<State>) => {
   state = { ...state, ...patch }
   if (patch.measures || patch.settings) state = withWeight(state)
+  if (patch.settings && state.skin === 'sexe') applyTheme()
   try {
     localStorage.setItem(KEY, JSON.stringify(state))
   } catch {
@@ -189,6 +198,11 @@ export type ChartView = 'cols' | 'frise' | 'axe'
 export const toggleTheme = () => {
   const dark = state.theme === 'dark' || (state.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
   set({ theme: dark ? 'light' : 'dark' })
+  applyTheme()
+}
+
+export const setSkin = (skin: string) => {
+  set({ skin })
   applyTheme()
 }
 

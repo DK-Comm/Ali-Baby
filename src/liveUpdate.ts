@@ -9,7 +9,10 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater'
 export const APP_VERSION: string = import.meta.env.VITE_APP_VERSION || 'dev'
 const NATIVE: string = import.meta.env.VITE_NATIVE_HASH || ''
 const MANIFEST = 'https://api.github.com/repos/DK-Comm/Ali-Baby/releases/tags/web-latest'
-const CHECK_EVERY = 10 * 60 * 1000
+const CHECK_EVERY = 2 * 60 * 1000
+const LAST_RUN = 'alibaby.lastVersion'
+let startedAt = Date.now()
+let pending = false
 
 interface Manifest {
   version: string
@@ -68,6 +71,8 @@ export const checkUpdate = async (force = false): Promise<void> => {
     }
     await CapacitorUpdater.next({ id })
     emit({ kind: 'ready', version: m.version })
+    pending = true
+    if (idleEnough()) applyNow()
   } catch (e) {
     emit({ kind: 'error', message: e instanceof Error ? e.message : String(e), apk: m?.apk })
   } finally {
@@ -78,11 +83,32 @@ export const checkUpdate = async (force = false): Promise<void> => {
 /** Applique tout de suite la version téléchargée (recharge l'appli). */
 export const applyNow = () => void CapacitorUpdater.reload().catch(() => {})
 
+/**
+ * Appliquer sans demander : seulement au moment où l'appli vient de s'ouvrir (ou de revenir au premier plan)
+ * et que personne n'est en train d'écrire, pour ne jamais couper une saisie en cours.
+ */
+const idleEnough = () => {
+  const el = document.activeElement
+  const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
+  return !typing && Date.now() - startedAt < 20000
+}
+
+/** Version qui vient d'être appliquée (une seule fois après la mise à jour), pour l'annoncer. */
+export const justUpdated = (): string | null => {
+  const prev = localStorage.getItem(LAST_RUN)
+  localStorage.setItem(LAST_RUN, APP_VERSION)
+  return prev && prev !== APP_VERSION && APP_VERSION !== 'dev' ? APP_VERSION : null
+}
+
 /** À appeler une fois au démarrage : confirme que cette version tourne (sinon retour automatique à la précédente). */
 export const startLiveUpdate = () => {
   if (!Capacitor.isNativePlatform()) return
   void CapacitorUpdater.notifyAppReady()
     .catch(() => {})
     .then(() => checkUpdate(true))
-  void CapApp.addListener('resume', () => void checkUpdate())
+  void CapApp.addListener('resume', () => {
+    startedAt = Date.now()
+    if (pending) return applyNow()
+    void checkUpdate()
+  })
 }

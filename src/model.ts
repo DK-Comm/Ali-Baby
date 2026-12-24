@@ -29,7 +29,18 @@ export interface Feed {
   notes: string
   updatedAt: string
   deleted?: boolean
+  latch?: Latch | null // échelle LATCH de la tétée (facultative)
 }
+
+/** Échelle LATCH (Jensen 1994) : 5 critères notés 0, 1 ou 2. */
+export interface Latch {
+  l: number
+  a: number
+  t: number
+  c: number
+  h: number
+}
+export const latchScore = (x: Latch) => x.l + x.a + x.t + x.c + x.h
 
 export interface DoseStep {
   fromDay: number

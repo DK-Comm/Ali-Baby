@@ -13,8 +13,10 @@ import { UpdateBanner } from './components/UpdateCard'
 import { Growth } from './growth/Growth'
 import { Guide, guideBack } from './guide/Guide'
 import { CarnetTab, carnetBack } from './carnet/Carnet'
+import { Allait } from './allait/Allait'
 import { Nav, navBack, Tab } from './components/Nav'
 import { liveMeasures } from './growth/model'
+import { justUpdated } from './liveUpdate'
 import { schedulePushSheet } from './sheets'
 import { blankFeed, deleteFeed, getState, saveFeed, syncNow, useStore, setDockOpen, setGrowthDockOpen } from './store'
 
@@ -87,6 +89,12 @@ export default function App() {
   // Alarme en train de sonner : bandeau pour l'arrêter depuis l'appli.
   const [ringing, setRinging] = useState(false)
   const [undo, setUndo] = useState<{ id: string; at: string } | null>(null)
+  const [updatedTo, setUpdatedTo] = useState(justUpdated)
+  useEffect(() => {
+    if (!updatedTo) return
+    const t = setTimeout(() => setUpdatedTo(null), 4000)
+    return () => clearTimeout(t)
+  }, [updatedTo])
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
     const check = () => void alarmRinging().then(setRinging)
@@ -151,6 +159,11 @@ export default function App() {
 
   return (
     <div className="app">
+      {updatedTo && !undo && (
+        <div className="undo-toast" role="status" onClick={() => setUpdatedTo(null)}>
+          <span>✓ Appli mise à jour · version {updatedTo}</span>
+        </div>
+      )}
       {undo && (
         <div className="undo-toast" role="status">
           <span>🍼 Biberon lancé à {undo.at}</span>
@@ -171,6 +184,7 @@ export default function App() {
       {tab === 'settings' && <SettingsPage s={s} />}
       {tab === 'guide' && <Guide s={s} />}
       {tab === 'carnet' && <CarnetTab s={s} onExit={() => setTab('home')} />}
+      {tab === 'allait' && <Allait s={s} />}
       {(tab === 'home' || editing) && (
         <Dock s={s} sorted={sorted} now={now} onStart={start} open={s.dockOpen} onOpen={setDockOpen} editing={editing} onEditEnd={() => setEditing(null)} />
       )}

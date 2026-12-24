@@ -1,5 +1,5 @@
 // Tableaux « Journal » (une ligne par biberon) et « Synthèse par jour », communs à l'export xlsx et à Google Sheets.
-import { bottlesOf, breastSecs, dayKey, dayTotals, wasteByDay, Feed, hhmm, isOpen, recommendedMl, rowsForDay, Settings } from './model'
+import { latchScore, bottlesOf, breastSecs, dayKey, dayTotals, wasteByDay, Feed, hhmm, isOpen, recommendedMl, rowsForDay, Settings } from './model'
 
 /** Secondes → minutes à une décimale. */
 const min1 = (sec: number) => Math.round(sec / 6) / 10
@@ -13,7 +13,7 @@ export interface Table {
 export const JOURNAL_HEADERS = [
   'Date', 'N° session', 'Biberon', 'Laps (min)', 'Heure', 'Sein gauche (min)', 'Sein droit (min)', 'Sein total (min)', 'Qté préparée (ml)', 'Non bu (ml)',
   'Qté bue (ml)', 'Non bu cumulé (ml)', 'Total bu session (ml)', 'Qté lait cumulée (ml)', 'Prochain biberon',
-  'Selle', 'Urine', 'Vit. D', 'Nombril', 'Température (°C)', 'Observations', 'Saisi par',
+  'Selle', 'Urine', 'Vit. D', 'Nombril', 'Température (°C)', 'Observations', 'Saisi par', 'LATCH (/10)',
 ]
 /** Colonnes booléennes (cases à cocher dans Google Sheets). */
 export const CHECK_COLUMNS = ['Selle', 'Urine', 'Vit. D', 'Nombril']
@@ -54,6 +54,7 @@ export const journalTable = (sorted: Feed[], settings: Settings): Table => {
           first ? r.tempC ?? '' : '',
           first ? r.notes : '',
           r.author,
+          first && r.latch ? latchScore(r.latch) : '',
         ])
       })
     }

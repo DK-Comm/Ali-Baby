@@ -7,7 +7,7 @@ import { aiKey, aiModel, AiModel, AI_MODELS, setAiKey, setAiModel } from '../gui
 import { liveMeasures } from '../growth/model'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
-import { connectGithub, disconnectGithub, logout, resetData, saveSettings, setReminders, State, syncNow } from '../store'
+import { setSkin, connectGithub, disconnectGithub, logout, resetData, saveSettings, setReminders, State, syncNow } from '../store'
 
 export function SettingsPage({ s }: { s: State }) {
   const st = s.settings
@@ -176,6 +176,8 @@ export function SettingsPage({ s }: { s: State }) {
         </div>
       </div>
 
+      <SkinCard s={s} />
+
       <AiCard />
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -334,6 +336,34 @@ function AiCard() {
         ))}
       </div>
       <div className="muted">{AI_MODELS.find((m) => m.id === model)?.note}. La clé reste sur ce téléphone : elle n’est ni synchronisée, ni envoyée au tableur ou à GitHub.</div>
+    </div>
+  )
+}
+
+const SKINS: { id: string; label: string; icon: string; bg: string }[] = [
+  { id: 'classique', label: 'Classique', icon: '🍼', bg: 'linear-gradient(135deg,#f4f1ea,#257de0)' },
+  { id: 'sexe', label: 'Selon bébé', icon: '👶', bg: 'linear-gradient(135deg,#ff4f9a 50%,#2f8bff 50%)' },
+  { id: 'rose', label: 'Rose bonbon', icon: '🎀', bg: '#ff4f9a' },
+  { id: 'bleu', label: 'Bleu layette', icon: '⭐', bg: '#2f8bff' },
+  { id: 'lavande', label: 'Lavande', icon: '🌙', bg: '#8b5cf6' },
+  { id: 'menthe', label: 'Menthe', icon: '🍋', bg: '#1fae6b' },
+  { id: 'ourson', label: 'Ourson', icon: '🧸', bg: '#c4773b' },
+  { id: 'arc', label: 'Arc-en-ciel', icon: '🌈', bg: 'linear-gradient(135deg,#ff7aa8,#ffb547,#6fd38f,#58b5ff,#a585ff)' },
+]
+
+function SkinCard({ s }: { s: State }) {
+  return (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h2>Thème</h2>
+      <div className="skins" role="radiogroup" aria-label="Thème">
+        {SKINS.map((k) => (
+          <button key={k.id} role="radio" aria-checked={s.skin === k.id} className={s.skin === k.id ? 'on' : ''} onClick={() => setSkin(k.id)}>
+            <i style={{ background: k.bg }}>{k.icon}</i>
+            {k.label}
+          </button>
+        ))}
+      </div>
+      <div className="muted">Propre à ce téléphone. Le bouton clair / sombre de l’accueil reste valable : chaque thème a sa version de nuit. « Selon bébé » : rose pour une fille, bleu pour un garçon.</div>
     </div>
   )
 }
