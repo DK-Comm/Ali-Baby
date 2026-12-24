@@ -837,3 +837,10 @@ button.list-head h2 { flex: 1; margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chips .chip { background: var(--accent-soft, color-mix(in srgb, var(--accent) 18%, transparent)); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
 .chips .chip.done { color: #3f9a6a; }
+
+/* Guide : IA */
+.g-ai { margin: 6px 0 10px; }
+.g-ask { width: 100%; display: flex; justify-content: center; gap: 8px; align-items: baseline; }
+.g-ask small { color: var(--text-2); font-weight: 500; }
+.g-ans { background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.g-ans-t { white-space: pre-wrap; line-height: 1.45; font-size: 15px; }

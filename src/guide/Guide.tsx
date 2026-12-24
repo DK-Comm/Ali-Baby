@@ -5,6 +5,7 @@ import type { State } from '../store'
 import { Book, BOOK_VERSION, buildBook, highlight, makeSearcher, Result, search, Searcher, suggestions } from './engine'
 import { extractPages, openPdf, PdfDoc, renderPage } from './pdf'
 import { kvDel, kvGet, kvSet } from './storage'
+import { aiKey, AiError, aiModel, AI_MODELS, askAi, excerpts } from './ai'
 
 // Retour Android : ferme la page ouverte avant de quitter l'onglet.
 export const guideBack: { current: () => boolean } = { current: () => false }
@@ -106,6 +107,40 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
   const [view, setView] = useState<number | null>(null) // page ouverte (position dans le PDF)
   const [rec, setRec] = useState(false)
   const [more, setMore] = useState<string | null>(null) // entrée d'index dépliée
+  const [ai, setAi] = useState<{ q: string; text: string; err?: string; busy: boolean } | null>(null)
+  const aiStop = useRef<AbortController | null>(null)
+  useEffect(() => () => aiStop.current?.abort(), [])
+  const ask = async () => {
+    if (!res || !q.trim()) return
+    aiStop.current?.abort()
+    const ctl = new AbortController()
+    aiStop.current = ctl
+    const question = q.trim()
+    setAi({ q: question, text: '', busy: true })
+    try {
+      const text = await askAi({
+        question,
+        passages: excerpts(book, res),
+        ageDays: ageDays(s.settings.birthDate, new Date()),
+        onText: (t) => setAi((a) => (a && a.q === question ? { ...a, text: t } : a)),
+        signal: ctl.signal,
+      })
+      setAi((a) => (a && a.q === question ? { ...a, text, busy: false } : a))
+    } catch (e) {
+      const err = e instanceof AiError ? e.message : 'Erreur inattendue.'
+      setAi((a) => (a && a.q === question ? { ...a, err, busy: false } : a))
+    }
+  }
+  /** « (p. 412) » devient un lien vers la page du livre. */
+  const withPages = (t: string) =>
+    t.split(/(p\. ?\d{1,3})/g).map((part, i) => {
+      const m = /^p\. ?(\d{1,3})$/.exec(part)
+      return m && S.byPrinted.has(Number(m[1])) ? (
+        <button key={i} className="g-pg" onClick={() => openPrinted(Number(m[1]))}>{part}</button>
+      ) : (
+        <span key={i}>{part}</span>
+      )
+    })
   const run = (text: string) => {
     setQ(text)
     setRes(text.trim() ? search(S, text) : null)
@@ -177,6 +212,22 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
               </>
             )}
           </div>
+          {q.trim().length > 2 && (
+            <div className="g-ai">
+              {!ai || ai.q !== q.trim() ? (
+                <button className="btn g-ask" onClick={() => void ask()}>
+                  ✨ Demander à l’IA <small>{aiKey() ? AI_MODELS.find((m) => m.id === aiModel())?.label : 'clé à ajouter dans Réglages'}</small>
+                </button>
+              ) : (
+                <div className="g-ans">
+                  <div className="g-lbl">✨ Réponse de l’IA, d’après le livre{ai.busy && ' …'}</div>
+                  {ai.err ? <div className="note err">{ai.err}</div> : <div className="g-ans-t">{ai.text ? withPages(ai.text) : <span className="muted">Lecture des passages…</span>}</div>}
+                  {!ai.busy && !ai.err && <div className="muted g-sm">Rédigé par une IA à partir des pages citées : vérifie dans le livre. En cas de doute, Info-Santé 811.</div>}
+                  {ai.busy && <button className="btn ghost" onClick={() => aiStop.current?.abort()}>Arrêter</button>}
+                </div>
+              )}
+            </div>
+          )}
           {res.index.length > 0 && (
             <div className="g-idx">
               <div className="g-lbl">📑 Dans l'index du livre</div>

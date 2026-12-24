@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
 import { AlarmCheck } from './AlarmCheck'
 import { UpdateCard } from './UpdateCard'
+import { aiKey, aiModel, AiModel, AI_MODELS, setAiKey, setAiModel } from '../guide/ai'
 import { liveMeasures } from '../growth/model'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
@@ -175,6 +176,8 @@ export function SettingsPage({ s }: { s: State }) {
         </div>
       </div>
 
+      <AiCard />
+
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2>Partage GitHub</h2>
         <div className="row" style={{ gap: 8 }}>
@@ -292,6 +295,45 @@ function WarmCard({ table }: { table: WarmStep[] }) {
         <button className="btn" onClick={() => put(DEFAULT_WARM_TABLE.map((r) => ({ ...r })))}>Valeurs constructeur</button>
       </div>
       <div className="note">Exemples calculés : {[30, 70, 90, 150, 210].map((ml) => `${ml} ml ${fmtDur(warmSec(ml, rows) ?? 0)}`).join(' · ')}</div>
+    </div>
+  )
+}
+
+function AiCard() {
+  const [key, setKey] = useState(aiKey)
+  const [model, setModel] = useState<AiModel>(aiModel)
+  const [show, setShow] = useState(false)
+  const [stored, setStored] = useState(aiKey)
+  const saved = key.trim() === stored
+  return (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h2>Guide : IA</h2>
+      <label className="field">
+        <span>Clé API Anthropic (commence par sk-ant-)</span>
+        <div className="row" style={{ gap: 6 }}>
+          <input
+            className="input grow"
+            type={show ? 'text' : 'password'}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="sk-ant-…"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+          />
+          <button className="btn ghost" onClick={() => setShow((v) => !v)} aria-label={show ? 'Masquer la clé' : 'Afficher la clé'}>{show ? '🙈' : '👁'}</button>
+        </div>
+      </label>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn grow primary" disabled={saved} onClick={() => { setAiKey(key); setStored(key.trim()) }}>{saved ? (key ? 'Clé enregistrée' : 'Aucune clé') : 'Enregistrer la clé'}</button>
+        {stored && <button className="btn" onClick={() => { setAiKey(''); setKey(''); setStored('') }}>Retirer</button>}
+      </div>
+      <div className="seg sm" role="radiogroup" aria-label="Modèle">
+        {AI_MODELS.map((m) => (
+          <button key={m.id} className={model === m.id ? 'on' : ''} onClick={() => { setModel(m.id); setAiModel(m.id) }}>{m.label}</button>
+        ))}
+      </div>
+      <div className="muted">{AI_MODELS.find((m) => m.id === model)?.note}. La clé reste sur ce téléphone : elle n’est ni synchronisée, ni envoyée au tableur ou à GitHub.</div>
     </div>
   )
 }
