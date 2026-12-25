@@ -109,15 +109,15 @@ export const parseVoice = (input: string): VoiceAction[] => {
 /** Libellé court d'une action, pour la confirmation. */
 export const actionLabel = (a: VoiceAction): string => {
   switch (a.kind) {
-    case 'bottle': return `🍼 Biberon ${a.ml} ml préparés`
-    case 'complement': return `➕ Complément ${a.ml} ml`
-    case 'drunk': return `✓ Bu ${a.ml} ml`
-    case 'rest': return a.ml ? `↩︎ Reste ${a.ml} ml` : '✓ Tout bu'
-    case 'breastStart': return `🤱 Début sein ${a.side === 'L' ? 'gauche' : 'droit'}`
-    case 'breastStop': return '⏹ Fin de tétée'
-    case 'flag': return { stool: '💩 Selle', urine: '💧 Urine', vitD: '☀️ Vitamine D', navel: '🩹 Nombril' }[a.flag]
-    case 'temp': return `🌡 ${String(a.c).replace('.', ',')} °C`
-    case 'note': return `📝 « ${a.text} »`
-    case 'diaper': return `🧷 Couche ${a.pee && a.poo ? 'pipi + caca' : a.poo ? 'caca' : 'pipi'}`
+    case 'bottle': return `Biberon ${a.ml} ml préparés`
+    case 'complement': return `Complément ${a.ml} ml`
+    case 'drunk': return `Bu ${a.ml} ml`
+    case 'rest': return a.ml ? `Reste ${a.ml} ml` : 'Tout bu'
+    case 'breastStart': return `Début sein ${a.side === 'L' ? 'gauche' : 'droit'}`
+    case 'breastStop': return 'Fin de tétée'
+    case 'flag': return { stool: 'Selle', urine: 'Urine', vitD: 'Vitamine D', navel: 'Nombril' }[a.flag]
+    case 'temp': return `Température ${String(a.c).replace('.', ',')} °C`
+    case 'note': return `Note « ${a.text} »`
+    case 'diaper': return `Couche ${a.pee && a.poo ? 'urine et selle' : a.poo ? 'selle' : 'urine'}`
   }
 }

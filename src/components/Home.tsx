@@ -158,7 +158,7 @@ function SinceLast({ ts, kind }: { ts: string; kind: 'biberon' | 'tétée' }) {
   const sec = Math.max(0, Math.floor((now - new Date(ts).getTime()) / 1000))
   return (
     <div className="f-chrono num" aria-live="off">
-      ⏱ depuis {kind === 'tétée' ? 'la fin de la dernière tétée' : 'le dernier biberon'} <b>{fmtDur(sec)}</b>
+      Depuis {kind === 'tétée' ? 'la fin de la dernière tétée' : 'le dernier biberon'} <b>{fmtDur(sec)}</b>
     </div>
   )
 }
@@ -197,7 +197,7 @@ export function FeedList({ rows, onEdit }: { rows: Row[]; onEdit: (f: Feed) => v
               {extra.length > 0 && <span className="f-l3 num">{extra.join(' · ')}</span>}
             </button>
             {r.lapsMin != null && (
-              <div className="f-laps num">⏱ {i === all.length - 1 ? 'laps depuis la veille' : 'laps'} <b>{fmtDuration(r.lapsMin)}</b></div>
+              <div className="f-laps num">{i === all.length - 1 ? 'laps depuis la veille' : 'laps'} <b>{fmtDuration(r.lapsMin)}</b></div>
             )}
           </Fragment>
         )
@@ -390,7 +390,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           <span className="tag">{vitD ? 'Vit. D donnée ✓' : 'Vit. D à donner'}</span>
           <svg className="nx-chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </button>
-        {intake && 'running' in intake ? <div className="f-chrono">🤱 Tétée en cours</div> : intake && <SinceLast ts={intake.at.toISOString()} kind={intake.kind} />}
+        {intake && 'running' in intake ? <div className="f-chrono">Tétée en cours</div> : intake && <SinceLast ts={intake.at.toISOString()} kind={intake.kind} />}
         {!s.listOpen ? (
           <div className="muted list-sum">{rows.length ? `${rows.length} session${rows.length > 1 ? 's' : ''} · ${fmtMl(total)} bus` : 'Rien pour l’instant aujourd’hui.'}</div>
         ) : rows.length ? <FeedList rows={rows} onEdit={onEdit} /> : <div className="muted">Rien pour l’instant aujourd’hui.</div>}
@@ -460,22 +460,49 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
         cards={cards.filter((c) => !s.homeHidden.includes(c.id))}
         order={withDiapers(s.homeOrder.length ? s.homeOrder : ['next', 'upcoming', 'diapers', 'today', 'chart', 'list'])}
         onOrder={setHomeOrder}
-        editing={editing}
+        editing={false}
         onRemove={(id) => setHomeHidden([...s.homeHidden, id])}
       />
-      {editing && (
-        <div className="card tray">
-          <h2>Cartes disponibles</h2>
-          <div className="tags">
-            {cards.filter((c) => s.homeHidden.includes(c.id)).map((c) => (
-              <button key={c.id} className="tag add" onClick={() => setHomeHidden(s.homeHidden.filter((x) => x !== c.id))}>+ {c.title}</button>
-            ))}
-            {cards.every((c) => !s.homeHidden.includes(c.id)) && <span className="muted">Toutes les cartes sont affichées.</span>}
+      {editing && (() => {
+        const base = withDiapers(s.homeOrder.length ? s.homeOrder : ['next', 'upcoming', 'diapers', 'today', 'chart', 'list'])
+        const order = [...base.filter((id) => cards.some((c) => c.id === id)), ...cards.map((c) => c.id).filter((id) => !base.includes(id))]
+        const move = (i: number, d: number) => {
+          const o = [...order]
+          const j = i + d
+          if (j < 0 || j >= o.length) return
+          ;[o[i], o[j]] = [o[j], o[i]]
+          setHomeOrder(o)
+        }
+        return (
+          <div className="gq-back" onClick={() => setEditing(false)}>
+            <div className="gq hc" role="dialog" aria-label="Personnaliser l’accueil" onClick={(e) => e.stopPropagation()}>
+              <div className="gq-h">
+                <b>Personnaliser l’accueil</b>
+                <button className="gq-x" aria-label="Fermer" onClick={() => setEditing(false)}>✕</button>
+              </div>
+              <div className="muted hc-hint">Coche les cartes à afficher ; les flèches changent leur ordre (tu peux aussi déplacer une carte par sa poignée sur l’accueil).</div>
+              <div className="hc-list">
+                {order.map((id, i) => {
+                  const c = cards.find((x) => x.id === id)!
+                  const on = !s.homeHidden.includes(id)
+                  return (
+                    <div key={id} className={`hc-row${on ? '' : ' off'}`}>
+                      <label className="hc-name">
+                        <input type="checkbox" checked={on} onChange={() => setHomeHidden(on ? [...s.homeHidden, id] : s.homeHidden.filter((x) => x !== id))} />
+                        <span>{c.title}</span>
+                      </label>
+                      <button className="hc-mv" aria-label={`Monter ${c.title}`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+                      <button className="hc-mv" aria-label={`Descendre ${c.title}`} disabled={i === order.length - 1} onClick={() => move(i, 1)}>↓</button>
+                    </div>
+                  )
+                })}
+              </div>
+              <button className="cta" onClick={() => setEditing(false)}>Terminé</button>
+            </div>
           </div>
-          <div className="muted" style={{ marginTop: 8 }}>× pour retirer une carte · appui long pour la déplacer</div>
-        </div>
-      )}
-      <button className="btn ghost custom" onClick={() => setEditing(!editing)}>{editing ? 'Terminé' : 'Personnaliser l’accueil'}</button>
+        )
+      })()}
+      <button className="btn ghost custom" onClick={() => setEditing(true)}>Personnaliser l’accueil</button>
     </div>
   )
 }

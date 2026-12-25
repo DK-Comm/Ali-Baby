@@ -121,7 +121,7 @@ export function Nav({ tab, onTab, onBottle }: { tab: Tab; onTab: (t: Tab) => voi
                 onBottle()
               }}
             >
-              <span aria-hidden="true">🍼</span>
+              <svg className="ic-bottle" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 2h6M10 2v3l-2 3v12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V8l-2-3V2"/><path d="M8 12h8M8 16h3"/></svg>
               Biberon
             </button>
             <div className="dial-hint">Fais tourner le cadran du doigt</div>

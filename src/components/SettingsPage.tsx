@@ -350,7 +350,7 @@ function AiCard() {
             value={key}
             onChange={(e) => setKey(e.target.value)}
           />
-          <button className="btn ghost" onClick={() => setShow((v) => !v)} aria-label={show ? 'Masquer la clé' : 'Afficher la clé'}>{show ? '🙈' : '👁'}</button>
+          <button className="btn ghost" onClick={() => setShow((v) => !v)} aria-label={show ? 'Masquer la clé' : 'Afficher la clé'}>{show ? 'Masquer' : 'Afficher'}</button>
         </div>
       </label>
       <div className="row" style={{ gap: 8 }}>
@@ -368,15 +368,15 @@ function AiCard() {
 }
 
 const SKINS: { id: string; label: string; icon: string; bg: string }[] = [
-  { id: 'classique', label: 'Classique', icon: '🍼', bg: 'linear-gradient(135deg,#f4f1ea,#257de0)' },
-  { id: 'sexe', label: 'Selon bébé', icon: '👶', bg: 'linear-gradient(135deg,#ff4f9a 50%,#2f8bff 50%)' },
-  { id: 'rose', label: 'Rose bonbon', icon: '🎀', bg: '#ff4f9a' },
-  { id: 'bleu', label: 'Bleu layette', icon: '⭐', bg: '#2f8bff' },
-  { id: 'lavande', label: 'Lavande', icon: '🌙', bg: '#8b5cf6' },
-  { id: 'menthe', label: 'Menthe', icon: '🍋', bg: '#1fae6b' },
-  { id: 'ourson', label: 'Ourson', icon: '🧸', bg: '#c4773b' },
-  { id: 'gunmetal', label: 'Gunmetal', icon: '⚙', bg: 'linear-gradient(135deg,#f2f3f5,#7d848e 50%,#24272b)' },
-  { id: 'arc', label: 'Arc-en-ciel', icon: '🌈', bg: 'linear-gradient(135deg,#ff7aa8,#ffb547,#6fd38f,#58b5ff,#a585ff)' },
+  { id: 'classique', label: 'Classique', icon: '', bg: 'linear-gradient(135deg,#f4f1ea,#257de0)' },
+  { id: 'sexe', label: 'Selon bébé', icon: '', bg: 'linear-gradient(135deg,#ff4f9a 50%,#2f8bff 50%)' },
+  { id: 'rose', label: 'Rose bonbon', icon: '', bg: '#ff4f9a' },
+  { id: 'bleu', label: 'Bleu layette', icon: '', bg: '#2f8bff' },
+  { id: 'lavande', label: 'Lavande', icon: '', bg: '#8b5cf6' },
+  { id: 'menthe', label: 'Menthe', icon: '', bg: '#1fae6b' },
+  { id: 'ourson', label: 'Ourson', icon: '', bg: '#c4773b' },
+  { id: 'gunmetal', label: 'Gunmetal', icon: '', bg: 'linear-gradient(135deg,#f2f3f5,#7d848e 50%,#24272b)' },
+  { id: 'arc', label: 'Arc-en-ciel', icon: '', bg: 'linear-gradient(135deg,#ff7aa8,#ffb547,#6fd38f,#58b5ff,#a585ff)' },
 ]
 
 function SkinCard({ s }: { s: State }) {

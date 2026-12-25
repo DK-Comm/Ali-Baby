@@ -95,7 +95,7 @@ function SessionCard({ r, onEdit }: { r: Row; onEdit: (f: Feed) => void }) {
 function LapsCard({ min: m, overnight }: { min: number; overnight: boolean }) {
   return (
     <div className="laps-card">
-      <span>⏱ {overnight ? 'Laps depuis le biberon de la veille' : 'Laps entre les deux biberons'}</span>
+      <span>{overnight ? 'Laps depuis le biberon de la veille' : 'Laps entre les deux biberons'}</span>
       <b className="num">{fmtDuration(m)}</b>
     </div>
   )

@@ -173,14 +173,14 @@ export default function App() {
       )}
       {undo && (
         <div className="undo-toast" role="status">
-          <span>🍼 Biberon lancé à {undo.at}</span>
+          <span>Biberon lancé à {undo.at}</span>
           <button onClick={() => { deleteFeed(undo.id); setUndo(null) }}>Annuler</button>
           <i />
         </div>
       )}
       {ringing && (
         <button className="ringing" onClick={() => void stopAlarm()}>
-          🔔 Alarme du biberon — <b>Arrêter</b>
+          Alarme du biberon — <b>Arrêter</b>
         </button>
       )}
       {tab === 'home' && <UpdateBanner onOpen={() => setTab('settings')} />}

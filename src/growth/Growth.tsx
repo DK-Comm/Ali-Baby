@@ -155,7 +155,7 @@ function Entry({ s, sorted, date, setDate, metricKey: key, setKey }: { s: State;
   }
   const when = date === today ? 'aujourd’hui' : frDate(date, { day: 'numeric', month: 'short', year: '2-digit' })
   return (
-    <Shell open={s.growthDockOpen} onOpen={setGrowthDockOpen} icon="⚖️" name="poids" label="Nouvelle mesure">
+    <Shell open={s.growthDockOpen} onOpen={setGrowthDockOpen} name="poids" label="Nouvelle mesure">
       <div className="side growth-dock">
         <div className="seg" role="tablist">
           {METRICS.map((m) => (
@@ -346,7 +346,7 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
                 <span className="time">{frDate(m.date, { day: 'numeric', month: 'short', year: '2-digit' })}</span>
                 <span className="meta">
                   {METRICS.filter((x) => m[x.key] != null).map((x) => `${x.short} ${x.fmt(m[x.key] as number)}`).join(' · ')} · {m.author}
-                  {measuredBy(m, birthDate) === 'pro' ? ' · 🩺 carnet' : ''}
+                  {measuredBy(m, birthDate) === 'pro' ? ' · carnet' : ''}
                 </span>
                 <button className="step sm" aria-label={`Supprimer la mesure du ${frDate(m.date)}`} onClick={(e) => { e.stopPropagation(); if (confirm('Supprimer cette mesure ?')) deleteMeasure(m.id) }}>×</button>
               </div>

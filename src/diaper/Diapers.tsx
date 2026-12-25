@@ -169,9 +169,9 @@ export function StoolCard({ s, sorted, now }: { s: State; sorted: Feed[]; now: D
       <div className="kv"><span>Selles sur 14 jours</span><b>{st.count} · dont {st.timed} à l’heure</b></div>
       <div className="pred-box">
         {st.next ? (
-          <>🔮 Prochaine selle probable : <b>{hhmm(new Date(st.next[0]).toISOString())} – {new Date(st.next[1]).toDateString() === now.toDateString() ? '' : 'demain '}{hhmm(new Date(st.next[1]).toISOString())}</b></>
+          <>Prochaine selle probable : <b>{hhmm(new Date(st.next[0]).toISOString())} – {new Date(st.next[1]).toDateString() === now.toDateString() ? '' : 'demain '}{hhmm(new Date(st.next[1]).toISOString())}</b></>
         ) : (
-          <>🔮 Prévision dès 4 selles notées.</>
+          <>Prévision dès 4 selles notées.</>
         )}
         <div className="muted">{st.reliable ? 'Fondée sur les dernières selles notées à l’heure.' : `Fiable à partir de ~${RELIABLE_N} selles notées avec le bouton Couche (${st.timed} pour l’instant).`}</div>
       </div>

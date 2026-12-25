@@ -280,7 +280,7 @@ function VaxBlock({ c, b, compact }: { c: Ctx; b: Block; compact: boolean }) {
   }
   const dateCell = (r: number, col: 'date' | 'lecture' = 'date', label = 'Date') => (
     <td onClick={() => open({ t: 'date', key: vaxKey(b.sec, r, col), label, due: col === 'date' ? due(r) : undefined })}>
-      <V v={paperDate(get(vaxKey(b.sec, r, col)))} hint={r === firstFree && col === 'date' ? '📅' : ''} />
+      <V v={paperDate(get(vaxKey(b.sec, r, col)))} hint={r === firstFree && col === 'date' ? 'à remplir' : ''} />
     </td>
   )
   let firstFree = -1
@@ -560,7 +560,7 @@ function MeasureSheet({ c, date, rotated, done }: { c: Ctx; date: string | null;
   }
   return (
     <div className="ms">
-      <button className="chip" onClick={() => setCal((v) => !v)}>📅 {paperDate(d)} · {fmtAge(age)}</button>
+      <button className="chip" onClick={() => setCal((v) => !v)}>{paperDate(d)} · {fmtAge(age)}</button>
       {cal && (
         <Calendar
           value={d}
@@ -884,7 +884,7 @@ export function CarnetTab({ s, onExit }: { s: State; onExit: () => void }) {
             <div className="sub">{filled} case{filled > 1 ? 's' : ''} remplie{filled > 1 ? 's' : ''} · partagé avec l’autre téléphone</div>
           </div>
         </div>
-        <button className="cta" onClick={() => openBook(true)}>📖 Ouvrir le carnet</button>
+        <button className="cta" onClick={() => openBook(true)}>Ouvrir le carnet</button>
         {!birth && <div className="note">Renseigne la date de naissance dans Réglages pour calculer les dates des vaccins.</div>}
         {next && birth && (
           <div className="card">

@@ -1265,3 +1265,14 @@ button.list-head h2 { flex: 1; margin: 0; }
 .g-pc canvas { display: block; }
 .g-reader .g-pill { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 84px); }
 .g-reader.fs .g-pill { bottom: 10px; }
+
+/* Personnaliser l'accueil : fenêtre flottante */
+.hc { display: flex; flex-direction: column; gap: 10px; max-height: calc(100dvh - 36px); overflow-y: auto; }
+.hc-hint { font-size: 13px; }
+.hc-list { display: flex; flex-direction: column; gap: 6px; }
+.hc-row { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); }
+.hc-row.off .hc-name span { color: var(--text-2); text-decoration: line-through; }
+.hc-name { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 15px; }
+.hc-name input { width: 20px; height: 20px; accent-color: var(--accent); }
+.hc-mv { width: 36px; height: 36px; border-radius: 10px; background: var(--surface); font-size: 17px; font-weight: 700; color: var(--text); }
+.hc-mv:disabled { opacity: .3; }

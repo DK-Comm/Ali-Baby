@@ -80,7 +80,7 @@ export function Guide({ s }: { s: State }) {
       {phase.k === 'load' && <div className="muted">Ouverture…</div>}
       {phase.k === 'empty' && (
         <div className="card g-import">
-          <div className="g-book" aria-hidden="true">📘</div>
+          <svg className="g-book" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5V4.5M8 7h8"/></svg>
           <b>Importer le livre</b>
           <p className="muted">Choisis le PDF dans les fichiers du téléphone. Il reste sur ce téléphone : rien n'est envoyé.</p>
           <label className="btn primary g-pick">
@@ -186,7 +186,7 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
           run(q)
         }}
       >
-        <span aria-hidden="true">🔍</span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
         <input value={q} onChange={(e) => run(e.target.value)} placeholder="Pose ta question…" enterKeyHint="search" aria-label="Question" />
         {q && (
           <button type="button" className="g-x" aria-label="Effacer" onClick={() => run('')}>
@@ -225,11 +225,11 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
               {!ai || ai.q !== q.trim() ? (
                 <div className="g-asks">
                   <button className="btn g-ask primary" onClick={() => void toClaude()}>
-                    💬 Demander dans Claude <small>abonnement</small>
+                    Demander dans Claude <small>abonnement</small>
                   </button>
                   {aiKey() && (
                     <button className="btn g-ask" onClick={() => void ask()}>
-                      ✨ Réponse ici <small>{AI_MODELS.find((m) => m.id === aiModel())?.label} · API</small>
+                      Réponse ici <small>{AI_MODELS.find((m) => m.id === aiModel())?.label} · API</small>
                     </button>
                   )}
                   {sentTo?.q === q.trim() && (
@@ -240,7 +240,7 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
                 </div>
               ) : (
                 <div className="g-ans">
-                  <div className="g-lbl">✨ Réponse de l’IA, d’après le livre{ai.busy && ' …'}</div>
+                  <div className="g-lbl">Réponse de l’IA, d’après le livre{ai.busy && ' …'}</div>
                   {ai.err ? <div className="note err">{ai.err}</div> : <div className="g-ans-t">{ai.text ? withPages(ai.text) : <span className="muted">Lecture des passages…</span>}</div>}
                   {!ai.busy && !ai.err && <div className="muted g-sm">Rédigé par une IA à partir des pages citées : vérifie dans le livre. En cas de doute, Info-Santé 811.</div>}
                   {ai.busy && <button className="btn ghost" onClick={() => aiStop.current?.abort()}>Arrêter</button>}
@@ -250,7 +250,7 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
           )}
           {res.index.length > 0 && (
             <div className="g-idx">
-              <div className="g-lbl">📑 Dans l'index du livre</div>
+              <div className="g-lbl">Dans l'index du livre</div>
               {res.index.map(({ entry }) => (
                 <div key={entry.term} className="g-ie">
                   <div className="g-term">

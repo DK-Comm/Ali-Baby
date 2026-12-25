@@ -229,7 +229,7 @@ function FriseView({ items, fixed }: { items: Item[]; fixed?: number }) {
               {laps && (
                 <>
                   <line className="gridl" x1={X0} x2={X0} y1={laps.y} y2={laps.y + laps.h} strokeDasharray="2 3" />
-                  <text className="axis laps-t" x={X0 - 8} y={laps.y + laps.h / 2 + 3.5} textAnchor="end">⏱ {laps.text}</text>
+                  <text className="axis laps-t" x={X0 - 8} y={laps.y + laps.h / 2 + 3.5} textAnchor="end">{laps.text}</text>
                 </>
               )}
               {!sameTime && <text className="axis fr-t" x={X0 - 8} y={y + 13} textAnchor="end">{hhmm(it.r.ts)}</text>}

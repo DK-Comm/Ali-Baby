@@ -194,7 +194,7 @@ function Extras({ v, onChange }: { v: Extra; onChange: (p: Partial<Extra>) => vo
 }
 
 /** Bandeau repliable : la languette (biberon) se tire vers le haut pour ouvrir, vers le bas pour fermer ; un appui bascule. */
-export function Shell({ open, onOpen, live, label, children, icon = '🍼', name = 'biberon' }: { open: boolean; onOpen: (o: boolean) => void; live?: boolean; label: string; children: ReactNode; icon?: string; name?: string }) {
+export function Shell({ open, onOpen, live, label, children, icon = '', name = 'biberon' }: { open: boolean; onOpen: (o: boolean) => void; live?: boolean; label: string; children: ReactNode; icon?: string; name?: string }) {
   const y0 = useRef<number | null>(null)
   const up = (y: number) => {
     if (y0.current == null) return
@@ -233,7 +233,7 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
   return (
     <>
     {float && <div className="dock-dim" onClick={() => onOpen(false)} />}
-    <div ref={box} className={`dock col dock-${name}${live ? ' on' : ''}${open ? '' : ' closed'}${float ? ' float' : ''}`} aria-label={`Bandeau ${name} ${icon}`}>
+    <div ref={box} className={`dock col dock-${name}${live ? ' on' : ''}${open ? '' : ' closed'}${float ? ' float' : ''}`} aria-label={`Bandeau ${name}`}>
       {open ? (
         <>
           <div className="dock-grip" aria-hidden="true" {...grab}><i /></div>
@@ -401,7 +401,7 @@ function Breast({ feed, onTap, onSet, compact }: { feed: Feed | null; onTap?: ()
         </div>
       ) : (
         <button className={`chr tap${running ? ' run' : ''}`} aria-pressed={running} aria-label="Chrono sein" onClick={tap}>
-          <b className="num">{compact ? '🤱 ' : ''}{fmtDur(total)}</b>
+          <b className="num">{fmtDur(total)}</b>
           <small>{compact ? (running ? 'fin du sein' : 'sein') : running ? 'fin' : total ? 'reprendre' : 'début'}</small>
         </button>
       )}
@@ -483,7 +483,7 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
       )}
       <div className="row launch-row">
         <Breast feed={null} onTap={startBreast} compact />
-        <button className="cta grow" disabled={prepared === 0} onClick={launch}>🍼 Lancer le biberon</button>
+        <button className="cta grow" disabled={prepared === 0} onClick={launch}>Lancer le biberon</button>
       </div>
     </Shell>
   )
@@ -555,7 +555,7 @@ function Edit({ initial, no, onClose, names }: { initial: Feed; no: number; onCl
   }
   return (
     <>
-      <Shell open onOpen={(o) => !o && onClose()} icon="✎" name="de correction" label="">
+      <Shell open onOpen={(o) => !o && onClose()} name="de correction" label="">
         <Head no={no} feed={f} pill="modification" onTime={(ts) => setF({ ...f, ts })} onClose={onClose} names={names} onAuthor={(author) => setF({ ...f, author })} />
         <Bottles
           bottles={bottles}

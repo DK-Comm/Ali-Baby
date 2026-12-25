@@ -25,7 +25,7 @@ export function Login() {
 
   return (
     <div className="login">
-      <h1 style={{ fontSize: 30, letterSpacing: '-0.02em' }}>🍼 Ali-Baby</h1>
+      <h1 style={{ fontSize: 30, letterSpacing: '-0.02em' }}>Ali-Baby</h1>
       <p className="muted">Suivi des biberons, partagé entre les deux parents.</p>
       <label className="field">
         <span>Ton prénom</span>
