@@ -58,7 +58,8 @@ const useViewport = () => {
     window.addEventListener('resize', on)
     return () => window.removeEventListener('resize', on)
   }, [])
-  return { ...vp, rotated: vp.h > vp.w }
+  // Portrait : plus de rotation, la page s'affiche en fiche verticale (même contenu, même ordre).
+  return { ...vp, rotated: false, fiche: vp.h > vp.w }
 }
 
 interface Ctx {
@@ -805,9 +806,22 @@ function Book({ s, onResume, onClose }: { s: State; onResume: () => void; onClos
     setShowHome,
   }
   const page = PAGES[idx]
-  const style = vp.rotated ? { width: vp.h, height: vp.w } : undefined
+  // Mode fiche : chaque case d'un tableau reçoit le nom de sa colonne (affiché devant la valeur).
+  useLayoutEffect(() => {
+    if (!vp.fiche) return
+    stage.current?.querySelectorAll('table').forEach((t) => {
+      let head = [...t.querySelectorAll('thead th, thead td')].map((x) => (x as HTMLElement).innerText.trim())
+      // Page de suite (sans en-tête) : mêmes colonnes que le tableau des vaccins.
+      if (!head.length && t.classList.contains('vax') && !t.classList.contains('tct')) head = ['Date (an/mois/jour)', 'Nom du vaccin (et numéro de lot)', 'Dose/voie adm.', 'Signature']
+      if (!head.length) return
+      t.querySelectorAll('tbody tr').forEach((row) => [...row.children].forEach((cell, i) => cell.setAttribute('data-l', head[i] ?? '')))
+    })
+  })
+  useLayoutEffect(() => {
+    if (vp.fiche) stage.current?.scrollTo(0, 0)
+  }, [idx, vp.fiche])
   return (
-    <div className={`cbook${vp.rotated ? ' rot' : ''}`} style={style}>
+    <div className={`cbook${vp.fiche ? ' fiche' : ''}`}>
       <div className="cbook-top">
         <button className="tb" onClick={onResume}>Résumé</button>
         <div className="pg">
@@ -834,7 +848,7 @@ function Book({ s, onResume, onClose }: { s: State; onResume: () => void; onClos
           }
         }}
       >
-        <div className="cp-scale" style={{ transform: `scale(${scale})`, width: PAGE_W, height: PAGE_H }}>
+        <div className="cp-scale" style={vp.fiche ? undefined : { transform: `scale(${scale})`, width: PAGE_W, height: PAGE_H }}>
           <PageView page={page} c={c} />
         </div>
       </div>
