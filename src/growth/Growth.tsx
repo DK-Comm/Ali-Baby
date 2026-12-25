@@ -16,6 +16,8 @@ const ageOf = (birth: string, date: string) => Math.round((new Date(`${date}T12:
  * Courbe d'une mesure. Avec date de naissance et sexe : axe en âge, et percentiles OMS (P3 à P97) en repère.
  * Sinon : simple courbe dans le temps.
  */
+const HOLD_MS = 500
+
 function Curve({ pts, metric, birth, sex }: { pts: Point[]; metric: Metric; birth: string; sex: Sex | '' }) {
   const ref = useRef<HTMLDivElement>(null)
   const [hot, setHot] = useState<number | null>(null)
@@ -122,8 +124,7 @@ function Curve({ pts, metric, birth, sex }: { pts: Point[]; metric: Metric; birt
   )
 }
 
-function Entry({ s, sorted, date, setDate }: { s: State; sorted: Measure[]; date: string; setDate: (d: string) => void }) {
-  const [key, setKey] = useState<MetricKey>('weightG')
+function Entry({ s, sorted, date, setDate, metricKey: key, setKey }: { s: State; sorted: Measure[]; date: string; setDate: (d: string) => void; metricKey: MetricKey; setKey: (k: MetricKey) => void }) {
   const metric = METRICS.find((m) => m.key === key)!
   const pts = series(sorted, key)
   const today = dayKey(new Date())
@@ -153,7 +154,7 @@ function Entry({ s, sorted, date, setDate }: { s: State; sorted: Measure[]; date
   }
   const when = date === today ? 'aujourd’hui' : frDate(date, { day: 'numeric', month: 'short', year: '2-digit' })
   return (
-    <Shell open={s.growthDockOpen} onOpen={setGrowthDockOpen} icon="⚖️" name="poids" label={`Nouvelle mesure · ${METRICS[0].short}, ${METRICS[1].short}, ${METRICS[2].short}`}>
+    <Shell open={s.growthDockOpen} onOpen={setGrowthDockOpen} icon="⚖️" name="poids" label="Nouvelle mesure">
       <div className="side growth-dock">
         <div className="seg" role="tablist">
           {METRICS.map((m) => (
@@ -189,6 +190,34 @@ function Entry({ s, sorted, date, setDate }: { s: State; sorted: Measure[]; date
 export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) {
   const sorted = liveMeasures(s.measures)
   const [date, setDate] = useState(() => dayKey(new Date()))
+  const [key, setKey] = useState<MetricKey>('weightG')
+  // Appui long (0,5 s) sur une carte : ouvre la saisie de cette mesure. Annulé si le doigt bouge (défilement).
+  const [holding, setHolding] = useState<MetricKey | null>(null)
+  const press = useRef<{ t: number; x: number; y: number } | null>(null)
+  const stopHold = () => {
+    if (press.current) window.clearTimeout(press.current.t)
+    press.current = null
+    setHolding(null)
+  }
+  const startHold = (k: MetricKey, x: number, y: number) => {
+    stopHold()
+    setHolding(k)
+    press.current = {
+      x,
+      y,
+      t: window.setTimeout(() => {
+        press.current = null
+        setHolding(null)
+        navigator.vibrate?.(20)
+        setKey(k)
+        setGrowthDockOpen(true)
+      }, HOLD_MS),
+    }
+  }
+  const moveHold = (x: number, y: number) => {
+    const p = press.current
+    if (p && Math.hypot(x - p.x, y - p.y) > 10) stopHold()
+  }
   const { birthDate, sex } = s.settings
   const canRef = !!birthDate && !!sex
   const perDay = (m: Metric, v: number) => (m.key === 'weightG' ? `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))} g/jour` : `${v >= 0 ? '+' : '−'}${Math.abs(v * 7).toFixed(1).replace('.', ',')} cm/sem.`)
@@ -199,6 +228,7 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
           <div>
             <h1>Croissance</h1>
             <div className="sub">Poids, taille et périmètre crânien</div>
+            <div className="muted gr-hint">Pour ajouter une mesure : appui long sur sa carte, ou la barre « Nouvelle mesure » en bas.</div>
           </div>
         </div>
         {!canRef && (
@@ -211,7 +241,17 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
           const t = trend(pts)
           const z = t && canRef ? zScore(WHO[m.key][sex as Sex], ageOf(birthDate, t.last.date), m.key === 'weightG' ? t.last.value / 1000 : t.last.value) : null
           return (
-            <div key={m.key} className="card">
+            <div
+              key={m.key}
+              className={`card gr-card${holding === m.key ? ' holding' : ''}`}
+              onPointerDown={(e) => startHold(m.key, e.clientX, e.clientY)}
+              onPointerMove={(e) => moveHold(e.clientX, e.clientY)}
+              onPointerUp={stopHold}
+              onPointerCancel={stopHold}
+              onPointerLeave={stopHold}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              {holding === m.key && <><i className="gr-hold-bar" /><span className="gr-hold-tip">Maintiens…</span></>}
               <h2>{m.label}</h2>
               {t && (
                 <div className="row between" style={{ marginBottom: 8 }}>
@@ -254,7 +294,7 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
           </div>
         </div>
       </div>
-      <Entry s={s} sorted={sorted} date={date} setDate={setDate} />
+      <Entry s={s} sorted={sorted} date={date} setDate={setDate} metricKey={key} setKey={setKey} />
     </>
   )
 }

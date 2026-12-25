@@ -1142,3 +1142,12 @@ button.list-head h2 { flex: 1; margin: 0; }
 .pa-hint { font-size: 12px; text-align: center; margin: 8px 18px 0; }
 .vs-mic .wave-ic, .mic-btn .wave-ic { display: block; }
 .btn .wave-ic { vertical-align: -3px; margin-right: 4px; }
+
+/* Page Poids : appui long sur une carte, bandeau dégagé du bouton rond */
+.gr-hint { font-size: 12.5px; margin-top: 6px; line-height: 1.35; }
+.gr-card { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .15s, box-shadow .15s; }
+.gr-card.holding { transform: scale(.985); box-shadow: 0 0 0 3px var(--accent); }
+.gr-hold-bar { position: absolute; left: 14px; top: 0; height: 4px; max-width: calc(100% - 28px); border-radius: 0 0 4px 4px; background: var(--accent); animation: gr-hold .5s linear forwards; }
+@keyframes gr-hold { from { width: 0 } to { width: 100% } }
+.gr-hold-tip { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; border-radius: 99px; padding: 7px 14px; pointer-events: none; }
+.dock-poids.closed .dock-band { padding-right: calc(50% + 40px); }

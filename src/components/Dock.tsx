@@ -225,7 +225,7 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
     }
   }, [])
   return (
-    <div ref={box} className={`dock col${live ? ' on' : ''}${open ? '' : ' closed'}`} aria-label={`Bandeau ${name} ${icon}`}>
+    <div ref={box} className={`dock col dock-${name}${live ? ' on' : ''}${open ? '' : ' closed'}`} aria-label={`Bandeau ${name} ${icon}`}>
       {open ? (
         <>
           <div className="dock-grip" aria-hidden="true" {...grab}><i /></div>
