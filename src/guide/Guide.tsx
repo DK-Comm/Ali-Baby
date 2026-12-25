@@ -6,6 +6,7 @@ import { Book, BOOK_VERSION, buildBook, highlight, makeSearcher, Result, search,
 import { extractPages, findToc, openPdf, PageLink, pageLinks, PdfDoc, renderPage } from './pdf'
 import { kvDel, kvGet, kvSet } from './storage'
 import { aiKey, AiError, aiModel, AI_MODELS, askAi, claudeAppText, excerpts, sendToClaudeApp } from './ai'
+import { Wave } from '../components/Wave'
 
 // Retour Android : ferme la page ouverte avant de quitter l'onglet.
 export const guideBack: { current: () => boolean } = { current: () => false }
@@ -206,7 +207,7 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
             }
           }}
         >
-          🎤
+          <Wave />
         </button>
       </form>
       {res && (

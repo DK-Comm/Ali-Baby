@@ -24,9 +24,8 @@ export function DiaperSheet({ d, onClose }: { d: Diaper; onClose: () => void }) 
           <input className="input dp-time" type="datetime-local" aria-label="Heure de la couche" value={toLocal(d.ts)} max={toLocal(new Date().toISOString())} onChange={(e) => e.target.value && set({ ts: new Date(e.target.value).toISOString() })} />
         </div>
         <div className="dp-kinds" role="radiogroup" aria-label="Type">
-          {([['pee', '💧', 'Pipi'], ['poo', '💩', 'Caca'], ['both', '💧💩', 'Les deux']] as const).map(([k, i, l]) => (
+          {([['pee', 'Urine'], ['poo', 'Selle'], ['both', 'Les deux']] as const).map(([k, l]) => (
             <button key={k} role="radio" aria-checked={kindOf(d) === k} className={kindOf(d) === k ? 'on' : ''} onClick={() => set({ pee: k !== 'poo', poo: k !== 'pee' })}>
-              <i>{i}</i>
               {l}
             </button>
           ))}
@@ -104,9 +103,9 @@ export function DiaperCard({ s, sorted, now }: { s: State; sorted: Feed[]; now: 
     <>
       <h2>Couches</h2>
       <div className="dp-quick">
-        <button onClick={() => add(true, false)}>💧 Pipi</button>
-        <button onClick={() => add(false, true)}>💩 Caca</button>
-        <button onClick={() => add(true, true)}>💧💩 Les deux</button>
+        <button onClick={() => add(true, false)}>Urine</button>
+        <button onClick={() => add(false, true)}>Selle</button>
+        <button onClick={() => add(true, true)}>Les deux</button>
       </div>
       <div className="muted dp-sum">
         {st.last != null ? `Dernière selle il y a ${fmtSince(now.getTime() - st.last)}` : 'Aucune selle notée'} · {st.wetToday} couche{st.wetToday > 1 ? 's' : ''} mouillée{st.wetToday > 1 ? 's' : ''} aujourd’hui
@@ -148,7 +147,7 @@ export function StoolCard({ s, sorted, now }: { s: State; sorted: Feed[]; now: D
         </div>
       </div>
       {st.wetPerDay != null && st.wetPerDay < 6 && <div className="note warn" style={{ marginTop: 8 }}>Moins de 6 couches mouillées par jour en moyenne : vérifiez que chaque couche est notée. Si c’est réel, appelez Info-Santé 811.</div>}
-      <div className="st-tl" aria-label="Frise des selles et pipis">
+      <div className="st-tl" aria-label="Frise des selles et urines">
         {meals.filter((f) => f.stool).map((f) => <i key={f.id} className="m" style={{ left: pos(new Date(f.ts).getTime()), ...(f.stoolInfo?.color && { background: COLORS.find((c) => c.id === multiList(f.stoolInfo?.color)[0])?.css, height: `${sizeH(f.stoolInfo?.size)}%` }) }} title={`selle (case du repas) ${hhmm(f.ts)}`} />)}
         {meals.filter((f) => f.urine).map((f) => <i key={'mu' + f.id} className="u" style={{ left: pos(new Date(f.ts).getTime()) }} />)}
         {pees.map((d) => <i key={'u' + d.id} className="u" style={{ left: pos(new Date(d.ts).getTime()) }} />)}
@@ -156,7 +155,7 @@ export function StoolCard({ s, sorted, now }: { s: State; sorted: Feed[]; now: D
       </div>
       <div className="st-x"><span>{day(from)}</span><span>{day(from + 7 * 86400000)}</span><span>aujourd’hui</span></div>
       <div className="muted" style={{ fontSize: 12 }}>Barres : selles notées (couleur et hauteur = la selle) · hachurées : case « Selle » d’un repas · bleues : pipis</div>
-      <div className="dp-lbl" style={{ marginTop: 10 }}>Quand fait-elle caca ? (heure)</div>
+      <div className="dp-lbl" style={{ marginTop: 10 }}>Quand fait-elle une selle ? (heure)</div>
       <div className="st-heat">
         {st.byHour.map((n, i) => (
           <div key={i} style={{ background: `rgba(201,145,58,${0.08 + (n / max) * 0.7})` }} title={`${n} selle(s)`}>
@@ -212,9 +211,9 @@ export function DiaperQuick({ s, sorted }: { s: State; sorted: Feed[] }) {
       <div className="vs-sheet dp-sheet" role="dialog" aria-label="Nouvelle couche">
         <div className="dp-head"><b>Nouvelle couche</b><span className="muted">{hhmm(now.toISOString())}</span></div>
         <div className="dp-kinds">
-          <button onClick={() => add(true, false)}><i>💧</i>Pipi</button>
-          <button onClick={() => add(false, true)}><i>💩</i>Caca</button>
-          <button onClick={() => add(true, true)}><i>💧💩</i>Les deux</button>
+          <button onClick={() => add(true, false)}>Urine</button>
+          <button onClick={() => add(false, true)}>Selle</button>
+          <button onClick={() => add(true, true)}>Les deux</button>
         </div>
         <div className="muted dp-sum">{st.last != null ? `Dernière selle il y a ${fmtSince(now.getTime() - st.last)}` : 'Aucune selle notée'} · {st.wetToday} mouillée{st.wetToday > 1 ? 's' : ''} aujourd’hui</div>
         <button className="btn" onClick={() => setOpen(false)}>Annuler</button>

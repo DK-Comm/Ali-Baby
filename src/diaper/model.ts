@@ -1,4 +1,4 @@
-// Journal des couches : pipi / caca à l'heure exacte, hors repas, et analyse des selles.
+// Journal des couches : urine / selle à l'heure exacte, hors repas, et analyse des selles.
 import { bottlesOf, Feed } from '../model'
 
 export type PooColor = 'jaune' | 'vert' | 'brun' | 'rouge' | 'noir' | 'blanc'
@@ -114,7 +114,7 @@ export const RELIABLE_N = 20
 
 /** Onglet « Couches » du tableur et de l'export. */
 export const diaperTable = (diapers: Diaper[]) => ({
-  headers: ['Date', 'Heure', 'Pipi', 'Caca', 'Couleur', 'Texture', 'Quantité', 'Urine : couleur', 'Urine : quantité', 'Saisi par'],
+  headers: ['Date', 'Heure', 'Urine', 'Selle', 'Couleur', 'Texture', 'Quantité', 'Urine : couleur', 'Urine : quantité', 'Saisi par'],
   rows: diapers
     .filter((d) => !d.deleted)
     .sort((a, b) => a.ts.localeCompare(b.ts))

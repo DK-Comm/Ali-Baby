@@ -5,6 +5,7 @@ import { actionLabel, parseVoice, VoiceAction } from './parse'
 import { applyVoice } from './apply'
 import { getState } from '../store'
 import { onVoiceTile, takeVoice, voiceDone } from '../alarm'
+import { Wave } from '../components/Wave'
 
 type Step =
   | { k: 'listen' }
@@ -17,7 +18,7 @@ const listeners = new Set<() => void>()
 /** Ouvre l'écoute (bouton micro, tuile Android…). */
 export const openVoice = () => listeners.forEach((l) => l())
 
-const EXAMPLES = ['biberon 90', 'il a bu 70', 'reste 20', 'début sein gauche', 'fin sein', 'urine et selle', 'couche caca', 'vitamine D', 'température 37,2', 'note : …']
+const EXAMPLES = ['biberon 90', 'il a bu 70', 'reste 20', 'début sein gauche', 'fin sein', 'urine et selle', 'couche selle', 'vitamine D', 'température 37,2', 'note : …']
 
 export function VoiceSheet({ onClose }: { onClose?: () => void }) {
   const [step, setStep] = useState<Step | null>(null)
@@ -89,7 +90,7 @@ export function VoiceSheet({ onClose }: { onClose?: () => void }) {
       <div className="vs-sheet" role="dialog" aria-label="Commande vocale">
         {step.k === 'listen' && (
           <div className="vs-listen">
-            <div className="vs-mic">🎤</div>
+            <div className="vs-mic"><Wave size={40} /></div>
             <b>J’écoute…</b>
             <div className="vs-ex">{EXAMPLES.map((x) => <span key={x}>{x}</span>)}</div>
           </div>
@@ -120,7 +121,7 @@ export function VoiceSheet({ onClose }: { onClose?: () => void }) {
             <b>Pas compris</b>
             <div className="vs-said">{step.text ? `« ${step.text} »` : 'Rien entendu.'}</div>
             <div className="vs-ex">{EXAMPLES.map((x) => <span key={x}>{x}</span>)}</div>
-            <div className="row" style={{ gap: 8 }}><button className="btn ghost" onClick={close}>Fermer</button><button className="btn primary" onClick={() => void listen()}>🎤 Réessayer</button></div>
+            <div className="row" style={{ gap: 8 }}><button className="btn ghost" onClick={close}>Fermer</button><button className="btn primary" onClick={() => void listen()}><Wave size={16} /> Réessayer</button></div>
           </div>
         )}
         {step.k === 'error' && (
@@ -137,5 +138,5 @@ export function VoiceSheet({ onClose }: { onClose?: () => void }) {
 
 /** Bouton micro rond, réutilisé dans le bandeau et l'écran Allaitement. */
 export const MicButton = ({ className = '' }: { className?: string }) => (
-  <button className={`mic-btn ${className}`} aria-label="Commande vocale" onClick={(e) => { e.stopPropagation(); openVoice() }}>🎤</button>
+  <button className={`mic-btn ${className}`} aria-label="Commande vocale" onClick={(e) => { e.stopPropagation(); openVoice() }}><Wave /></button>
 )

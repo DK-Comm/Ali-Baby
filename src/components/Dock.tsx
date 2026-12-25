@@ -6,6 +6,7 @@ import { dictate } from '../speech'
 import { MicButton } from '../voice/VoiceSheet'
 import { blankFeed, deleteFeed, getState, saveFeed, State } from '../store'
 import { HSlider } from './HSlider'
+import { Wave } from './Wave'
 
 interface Props {
   s: State
@@ -52,7 +53,7 @@ function DetailBubble({ kind, rect, v, onChange, onClose }: { kind: 'stool' | 'u
     <div className="db-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="db" role="dialog" aria-label={stool ? 'Détail de la selle' : 'Détail de l’urine'} style={{ bottom: window.innerHeight - rect.top + 12 }}>
         <i className="db-arrow" style={{ left: arrow - 10 }} />
-        <div className="db-h">{stool ? '💩 Selle' : '💧 Urine'}</div>
+        <div className="db-h">{stool ? 'Selle' : 'Urine'}</div>
         <div className="dp-lbl">Couleur{stool ? <small className="muted"> · plusieurs possibles</small> : null}</div>
         <div className="db-sw">
           {colors.map((c) => (
@@ -185,7 +186,7 @@ function Extras({ v, onChange }: { v: Extra; onChange: (p: Partial<Extra>) => vo
           onBlur={() => text !== v.notes && onChange({ notes: text })}
         />
         <button className={`mic${rec ? ' rec' : ''}`} aria-label="Dicter une observation" disabled={rec} onClick={speak}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+          <Wave />
         </button>
       </div>
     </>

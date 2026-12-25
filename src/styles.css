@@ -1140,3 +1140,5 @@ button.list-head h2 { flex: 1; margin: 0; }
 .pa-btns .primary { flex: 2; background: var(--accent); color: #fff; }
 .pa-btns .primary:disabled { opacity: .45; }
 .pa-hint { font-size: 12px; text-align: center; margin: 8px 18px 0; }
+.vs-mic .wave-ic, .mic-btn .wave-ic { display: block; }
+.btn .wave-ic { vertical-align: -3px; margin-right: 4px; }

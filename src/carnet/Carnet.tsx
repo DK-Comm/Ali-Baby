@@ -6,6 +6,7 @@ import { dayKey, newId } from '../model'
 import { dictate } from '../speech'
 import { saveMeasure, setCarnet, State } from '../store'
 import { Block, DOSES, PAGES, Page, pageOfPrinted, paperDate, ROUTES, SCHEDULE, TOC, VACCINE_NAMES, vaxKey, visitDate, visitStatus } from './pages'
+import { Wave } from '../components/Wave'
 
 /** Geste retour : ferme la fenêtre de saisie, puis le carnet. */
 export const carnetBack: { current: () => boolean } = { current: () => false }
@@ -625,7 +626,7 @@ function SheetView({ sh, c, rotated, close }: { sh: Sheet; c: Ctx; rotated: bool
             <input autoFocus value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && put(sh.key, txt.trim())} />
           )}
           <div className="row gap">
-            <button className="btn ghost" onClick={() => dictate().then((t) => t && setTxt((o) => (o ? `${o} ${t}` : t))).catch(() => undefined)}>🎤 Dicter</button>
+            <button className="btn ghost" onClick={() => dictate().then((t) => t && setTxt((o) => (o ? `${o} ${t}` : t))).catch(() => undefined)}><Wave size={16} /> Dicter</button>
             {c.get(sh.key) && <button className="btn ghost" onClick={() => put(sh.key, '')}>Effacer</button>}
             <button className="btn primary" onClick={() => put(sh.key, txt.trim())}>Enregistrer</button>
           </div>

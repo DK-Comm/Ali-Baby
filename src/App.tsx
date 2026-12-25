@@ -192,7 +192,7 @@ export default function App() {
       {tab === 'guide' && <Guide s={s} />}
       {tab === 'carnet' && <CarnetTab s={s} onExit={() => setTab('home')} />}
       {tab === 'allait' && <Allait s={s} />}
-      {tab === 'parle' && <Parle s={s} />}
+      {tab === 'parle' && <Parle />}
       <VoiceSheet />
       {(tab === 'home' || editing) && (
         <Dock s={s} sorted={sorted} now={now} onStart={start} open={s.dockOpen} onOpen={setDockOpen} editing={editing} onEditEnd={() => setEditing(null)} />
