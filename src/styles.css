@@ -1283,3 +1283,6 @@ button.list-head h2 { flex: 1; margin: 0; }
 .rem-float { display: flex; flex-direction: column; gap: 10px; max-height: calc(100dvh - 36px); overflow-y: auto; }
 .rem-note { font-size: 13px; }
 
+
+/* Guide : tourne-page au zoom normal (le doigt ne fait pas défiler librement) */
+.g-reader .g-canvas.g-scroll.pager { overflow: hidden; touch-action: none; }

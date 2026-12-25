@@ -390,13 +390,16 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
   const strip = useRef<HTMLDivElement>(null)
   const portrait = () => window.innerHeight > window.innerWidth
   const [land, setLand] = useState(() => !portrait())
-  const [bw, setBw] = useState(0)
+  const [bw0, setBw] = useState(0)
+  const [bh, setBh] = useState(0)
   const [ratio, setRatio] = useState(0)
   const [zoom, setZoom] = useState(1)
   const [range, setRange] = useState<[number, number]>([at, at + 1])
   const [cur, setCur] = useState(at)
   const [toc, setToc] = useState<number | null>(null)
   const n = book.pages.length
+  // En paysage, la page tient entière en hauteur : un glissement = une page.
+  const bw = land && ratio && bh ? Math.min(bw0, Math.floor((bh - 6) / ratio)) : bw0
   const pw = bw * zoom
   const ph = pw * ratio
   const step = ratio ? ph + GAP : 0
@@ -420,6 +423,7 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
       setLand(l)
       // En paysage, la page est un peu plus étroite que l'écran : marges pour les boutons, rien de rogné.
       setBw(l ? Math.round(el.clientWidth * 0.86) : el.clientWidth)
+      setBh(el.clientHeight)
     }
     on()
     const ro = new ResizeObserver(on)
@@ -440,23 +444,39 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
     setRange((r) => (r[0] === first && r[1] === last ? r : [first, last]))
     const c = Math.min(n - 1, Math.max(0, Math.floor((el.scrollTop + el.clientHeight * 0.3) / step)))
     setCur(c)
-    // Aimant : à la fin du défilement (zoom 1, doigt levé), une page dont le haut est proche du haut de l'écran s'y cale.
-    clearTimeout(snapT.current)
-    if (zoom <= 1.05 && !touching.current) snapT.current = setTimeout(snap, 140)
     if (c !== reported.current) {
       reported.current = c
       onAt(c)
     }
   }
-  const snapT = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const touching = useRef(false)
-  const snap = () => {
+  // Tourne-page (zoom 1) : chaque glissement va à l'arrêt suivant ou précédent.
+  // Arrêts : haut de chaque page, et bas de page quand elle est plus haute que l'écran.
+  const pager = zoom <= 1.05
+  const flip = (dir: 1 | -1) => {
     const el = box.current
-    if (!el || !step || zoom > 1.05 || touching.current) return
-    const k = Math.round(el.scrollTop / step)
-    const target = k * step
-    const d = Math.abs(el.scrollTop - target)
-    if (d > 1 && d < el.clientHeight * 0.35) el.scrollTo({ top: target, behavior: 'smooth' })
+    if (!el || !step) return
+    const H = el.clientHeight
+    const stops: number[] = []
+    const k = Math.floor(el.scrollTop / step)
+    for (let i = Math.max(0, k - 1); i <= Math.min(n - 1, k + 2); i++) {
+      const top = i * step
+      stops.push(top)
+      if (ph > H + 4) {
+        for (let y = top + H * 0.85; y < top + ph - H; y += H * 0.85) stops.push(Math.round(y))
+        stops.push(Math.round(top + ph - H))
+      }
+    }
+    const t = el.scrollTop
+    const next = dir > 0 ? stops.find((y) => y > t + 4) : [...stops].reverse().find((y) => y < t - 4)
+    if (next != null) el.scrollTo({ top: Math.max(0, next), behavior: 'smooth' })
+  }
+  const wheelT = useRef(0)
+  const onWheel = (e: React.WheelEvent) => {
+    if (!pager || Math.abs(e.deltaY) < 8) return
+    const now = Date.now()
+    if (now - wheelT.current < 450) return
+    wheelT.current = now
+    flip(e.deltaY > 0 ? 1 : -1)
   }
   const goPage = (i: number) => {
     const el = box.current
@@ -524,8 +544,6 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
     return { x: t.clientX - r.left, y: t.clientY - r.top }
   }
   const onTouchStart = (e: React.TouchEvent) => {
-    touching.current = true
-    clearTimeout(snapT.current)
     if (e.touches.length === 2) {
       const a = rel(e.touches[0])
       const b = rel(e.touches[1])
@@ -551,16 +569,18 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
     }
   }
   const onTouchEnd = (e: React.TouchEvent) => {
-    if (e.touches.length === 0) {
-      touching.current = false
-      clearTimeout(snapT.current)
-      snapT.current = setTimeout(snap, 220) // l'élan du doigt continue : on cale après
-    }
     const pc = pinch.current
     if (pc && e.touches.length < 2) {
       pinch.current = null
       if (strip.current) strip.current.style.transform = ''
       if (Math.abs(pc.s - 1) > 0.02) zoomTo(zoom * pc.s, pc.x, pc.y)
+      return
+    }
+    if (!e.touches.length && pager && tap.current.moved) {
+      const end = rel(e.changedTouches[0])
+      const dy = end.y - tap.current.y
+      const dx = end.x - tap.current.x
+      if (Math.abs(dy) > 25 && Math.abs(dy) > Math.abs(dx)) flip(dy < 0 ? 1 : -1)
       return
     }
     if (e.touches.length || tap.current.moved || Date.now() - tap.current.t > 300) return
@@ -593,7 +613,8 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
         </div>
       )}
       <div
-        className="g-canvas g-scroll"
+        className={`g-canvas g-scroll${pager ? ' pager' : ''}`}
+        onWheel={onWheel}
         ref={box}
         onScroll={onScroll}
         onTouchStart={onTouchStart}
