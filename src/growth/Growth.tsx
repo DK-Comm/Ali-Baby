@@ -124,7 +124,7 @@ function Curve({ pts, metric, birth, sex }: { pts: Point[]; metric: Metric; birt
   )
 }
 
-function Entry({ s, sorted, date, setDate, metricKey: key, setKey }: { s: State; sorted: Measure[]; date: string; setDate: (d: string) => void; metricKey: MetricKey; setKey: (k: MetricKey) => void }) {
+function Entry({ s, sorted, date, setDate, metricKey: key, setKey, single, onOpen }: { s: State; sorted: Measure[]; date: string; setDate: (d: string) => void; metricKey: MetricKey; setKey: (k: MetricKey) => void; single: boolean; onOpen: (o: boolean) => void }) {
   const metric = METRICS.find((m) => m.key === key)!
   const pts = series(sorted, key)
   const today = dayKey(new Date())
@@ -154,13 +154,13 @@ function Entry({ s, sorted, date, setDate, metricKey: key, setKey }: { s: State;
   }
   const when = date === today ? 'aujourd’hui' : frDate(date, { day: 'numeric', month: 'short', year: '2-digit' })
   return (
-    <Shell open={s.growthDockOpen} onOpen={setGrowthDockOpen} icon="⚖️" name="poids" label="Nouvelle mesure">
+    <Shell open={s.growthDockOpen} onOpen={onOpen} icon="⚖️" name="poids" label="Nouvelle mesure">
       <div className="side growth-dock">
-        <div className="seg" role="tablist">
+        {single ? <h3 className="gr-single">{metric.label}</h3> : <div className="seg" role="tablist">
           {METRICS.map((m) => (
             <button key={m.key} role="tab" aria-selected={m.key === key} className={m.key === key ? 'on' : ''} onClick={() => setKey(m.key)}>{m.short}</button>
           ))}
-        </div>
+        </div>}
         <label className="g-date">
           <span className="muted">Date de la mesure</span>
           <input type="date" value={date} max={today} min={s.settings.birthDate || undefined} onChange={(e) => pick(e.target.value)} />
@@ -191,6 +191,12 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
   const sorted = liveMeasures(s.measures)
   const [date, setDate] = useState(() => dayKey(new Date()))
   const [key, setKey] = useState<MetricKey>('weightG')
+  // Ouverte depuis une carte : seulement la réglette de cette mesure ; depuis la barre du bas : les 3 onglets.
+  const [single, setSingle] = useState(false)
+  const openDock = (o: boolean) => {
+    if (o) setSingle(false)
+    setGrowthDockOpen(o)
+  }
   // Appui long (0,5 s) sur une carte : ouvre la saisie de cette mesure. Annulé si le doigt bouge (défilement).
   const [holding, setHolding] = useState<MetricKey | null>(null)
   const press = useRef<{ t: number; x: number; y: number } | null>(null)
@@ -210,6 +216,7 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
         setHolding(null)
         navigator.vibrate?.(20)
         setKey(k)
+        setSingle(true)
         setGrowthDockOpen(true)
       }, HOLD_MS),
     }
@@ -294,7 +301,7 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
           </div>
         </div>
       </div>
-      <Entry s={s} sorted={sorted} date={date} setDate={setDate} metricKey={key} setKey={setKey} />
+      <Entry s={s} sorted={sorted} date={date} setDate={setDate} metricKey={key} setKey={setKey} single={single} onOpen={openDock} />
     </>
   )
 }
