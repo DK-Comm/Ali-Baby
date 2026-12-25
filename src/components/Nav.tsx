@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-export type Tab = 'home' | 'journal' | 'stats' | 'allait' | 'couche' | 'growth' | 'guide' | 'carnet' | 'settings'
+export type Tab = 'home' | 'journal' | 'stats' | 'allait' | 'couche' | 'growth' | 'guide' | 'carnet' | 'parle' | 'settings'
 
 export const SECTIONS: { id: Tab; label: string; icon: string }[] = [
   { id: 'home', label: 'Accueil', icon: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
@@ -11,6 +11,7 @@ export const SECTIONS: { id: Tab; label: string; icon: string }[] = [
   { id: 'growth', label: 'Poids', icon: 'M3 17l5-6 4 3 5-8 4 5M3 21h18' },
   { id: 'guide', label: 'Guide', icon: 'M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5zM4 21.5A2.5 2.5 0 0 1 6.5 19H20v3H6.5M8 7h8M8 11h6' },
   { id: 'carnet', label: 'Carnet', icon: 'M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM5 17a2 2 0 0 1 2-2h12M10 7v6M7 10h6' },
+  { id: 'parle', label: 'Parle', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
   { id: 'settings', label: 'Réglages', icon: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2' },
 ]
 const Icon = ({ d }: { d: string }) => (
