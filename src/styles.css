@@ -1255,3 +1255,13 @@ button.list-head h2 { flex: 1; margin: 0; }
 .cbook.fiche .cp-grid td { justify-content: flex-start; flex-wrap: wrap; text-align: left; gap: 6px 14px; }
 .cbook.fiche .cp-grid td .cp-opt { white-space: nowrap; margin: 0; }
 .cbook.fiche .cp-grid td .cp-u { margin-left: auto; }
+
+/* Guide : lecteur continu (défilement vertical, pincer pour zoomer, double appui) */
+.g-reader .g-canvas.g-scroll { position: relative; overflow: auto; height: calc(100dvh - env(safe-area-inset-top) - 120px); max-height: none; background: #3a3a40; border-radius: 10px; touch-action: pan-x pan-y; overscroll-behavior: contain; scroll-snap-type: none; display: block; }
+.g-reader.fs .g-canvas.g-scroll { height: 100dvh; width: 100vw; border-radius: 0; background: #2a2a2e; }
+.g-strip { position: relative; transform-origin: 0 0; will-change: transform; }
+.g-pg { position: absolute; left: 0; background: #fff; container-type: inline-size; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.g-pc { position: absolute; inset: 0; }
+.g-pc canvas { display: block; }
+.g-reader .g-pill { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 84px); }
+.g-reader.fs .g-pill { bottom: 10px; }

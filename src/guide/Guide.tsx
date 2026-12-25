@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ageDays } from '../model'
 import { dictate } from '../speech'
 import type { State } from '../store'
@@ -310,9 +310,6 @@ function Reader({ s, book, onRemove }: { s: State; book: Book; onRemove: () => v
   )
 }
 
-/** Une colonne du livre ≈ 47 % de la largeur de la page : ce zoom la met à la largeur de l'écran. */
-const COL_ZOOM = 2.05
-const LAND_COL_ZOOM = 1.8 // paysage : la colonne de droite et le bandeau latéral tiennent en entier
 
 /** Couverture cliquable : ouvre le livre à la première page, pour le feuilleter sans question. */
 function Cover({ book, onOpen }: { book: Book; onOpen: (at: number) => void }) {
@@ -349,155 +346,252 @@ function Cover({ book, onOpen }: { book: Book; onOpen: (at: number) => void }) {
   )
 }
 
+const MAX_ZOOM = 4
+const GAP = 8
+
+/** Une page du livre, dessinée quand elle est proche de l'écran ; l'ancien rendu reste affiché pendant le nouveau. */
+function PageCanvas({ i, w, onLink, book }: { i: number; w: number; onLink: (to: number) => void; book: Book }) {
+  const holder = useRef<HTMLDivElement>(null)
+  const [links, setLinks] = useState<PageLink[]>([])
+  useEffect(() => {
+    let dead = false
+    const t = setTimeout(() => {
+      void (async () => {
+        const doc = await getDoc()
+        if (dead) return
+        const cv = document.createElement('canvas')
+        await renderPage(doc, i + 1, cv, w)
+        if (dead || !holder.current) return
+        cv.style.width = '100%'
+        cv.style.height = '100%'
+        holder.current.replaceChildren(cv)
+        const ls = await pageLinks(doc, i + 1, w)
+        if (!dead) setLinks(ls)
+      })().catch(() => {})
+    }, 60)
+    return () => {
+      dead = true
+      clearTimeout(t)
+    }
+  }, [i, w])
+  return (
+    <>
+      <div ref={holder} className="g-pc" />
+      {links.map((l, k) => (
+        <button key={k} className="g-link" style={{ left: `${(l.left / w) * 100}%`, top: `${(l.top / w) * 100}cqw`, width: `${(l.width / w) * 100}%`, height: `${(l.height / w) * 100}cqw` }} aria-label={`Aller à la page ${book.pages[l.to]?.n ?? l.to + 1}`} onClick={() => onLink(l.to)} />
+      ))}
+    </>
+  )
+}
+
+/** Lecteur : pages à la suite, défilement vertical ; pincer pour zoomer ; double appui = une colonne à la largeur de l'écran. */
 function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at: number) => void; onClose: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
-  // Portrait : une colonne du livre (la page en a deux) à la largeur de l'écran ; paysage : la page entière.
+  const strip = useRef<HTMLDivElement>(null)
   const portrait = () => window.innerHeight > window.innerWidth
   const [land, setLand] = useState(() => !portrait())
-  const [colMode0, setColMode] = useState(() => localStorage.getItem('alibaby.guideCol') !== '0')
-  const colMode = land || colMode0 // paysage : toujours une colonne à la largeur de l'écran, en plein écran
-  const [extra, setExtra] = useState(1)
-  const zoom = (colMode ? (land ? LAND_COL_ZOOM : COL_ZOOM) : 1) * extra
-  const [links, setLinks] = useState<PageLink[]>([])
+  const [bw, setBw] = useState(0)
+  const [ratio, setRatio] = useState(0)
+  const [zoom, setZoom] = useState(1)
+  const [range, setRange] = useState<[number, number]>([at, at + 1])
+  const [cur, setCur] = useState(at)
   const [toc, setToc] = useState<number | null>(null)
+  const n = book.pages.length
+  const pw = bw * zoom
+  const ph = pw * ratio
+  const step = ratio ? ph + GAP : 0
   useEffect(() => {
-    void getDoc().then(findToc).then(setToc).catch(() => {})
+    void getDoc()
+      .then(async (doc) => {
+        const v = (await doc.getPage(Math.min(doc.numPages, at + 1))).getViewport({ scale: 1 })
+        setRatio(v.height / v.width)
+        setToc(await findToc(doc))
+      })
+      .catch(() => {})
   }, [])
-  useEffect(() => {
-    const on = () => setLand(!portrait())
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    let wasLand = !portrait()
+    const on = () => {
+      const l = !portrait()
+      if (l !== wasLand) setZoom(1) // en tournant le téléphone : page à la largeur de l'écran
+      wasLand = l
+      setLand(l)
+      setBw(el.clientWidth)
+    }
+    on()
+    const ro = new ResizeObserver(on)
+    ro.observe(el)
+    return () => ro.disconnect()
   }, [])
   useEffect(() => {
     document.documentElement.classList.toggle('guide-fs', land)
     return () => document.documentElement.classList.remove('guide-fs')
   }, [land])
-  // Glisser gauche / droite : page suivante / précédente (en lecture par colonne, seulement depuis le bord).
-  const swipe = useRef<{ x: number; y: number; t: number; atL: boolean; atR: boolean } | null>(null)
-  const onTouchStart = (e: React.TouchEvent) => {
+  // Page visible → pages à dessiner, page courante remontée au parent (Reprendre p. X).
+  const reported = useRef(at)
+  const onScroll = () => {
     const el = box.current
-    if (!el || e.touches.length !== 1) return (swipe.current = null)
-    const max = el.scrollWidth - el.clientWidth
-    swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), atL: el.scrollLeft <= 2, atR: el.scrollLeft >= max - 2 }
+    if (!el || !step || !placed.current) return
+    const first = Math.max(0, Math.floor(el.scrollTop / step) - 1)
+    const last = Math.min(n - 1, Math.floor((el.scrollTop + el.clientHeight) / step) + 1)
+    setRange((r) => (r[0] === first && r[1] === last ? r : [first, last]))
+    const c = Math.min(n - 1, Math.max(0, Math.floor((el.scrollTop + el.clientHeight * 0.3) / step)))
+    setCur(c)
+    if (c !== reported.current) {
+      reported.current = c
+      onAt(c)
+    }
+  }
+  const goPage = (i: number) => {
+    const el = box.current
+    if (!el || !step) return
+    el.scrollTo({ top: i * step, left: 0 })
+    reported.current = i
+    onAt(i)
+  }
+  // Ouverture et sauts demandés de l'extérieur (lien, sommaire) : on se place sur la page.
+  const placed = useRef(false)
+  // Rotation / redimensionnement : on reste sur la même page.
+  const curRef = useRef(at)
+  curRef.current = cur
+  const lastBw = useRef(0)
+  useLayoutEffect(() => {
+    if (!placed.current || !step || lastBw.current === bw) return
+    lastBw.current = bw
+    box.current?.scrollTo({ top: curRef.current * step, left: 0 })
+  }, [bw])
+  useLayoutEffect(() => {
+    if (!step) return
+    if (!placed.current) {
+      lastBw.current = bw
+      placed.current = true
+      box.current?.scrollTo({ top: at * step })
+      onScroll()
+    } else if (at !== reported.current) goPage(at)
+  }, [at, step > 0])
+  // Zoom : garder le point sous les doigts au même endroit.
+  // Le point sous les doigts est repéré par (page, position dans la page) : l'écart fixe entre pages ne le décale pas.
+  const pending = useRef<{ x: number; y: number; cx: number; pi: number; f: number; k: number } | null>(null)
+  useLayoutEffect(() => {
+    const p = pending.current
+    const el = box.current
+    if (!p || !el) return
+    pending.current = null
+    el.scrollLeft = p.cx * p.k - p.x
+    el.scrollTop = p.pi * step + p.f * ph - p.y
+    onScroll()
+  }, [zoom])
+  const zoomTo = (z: number, x: number, y: number, left?: number) => {
+    const el = box.current
+    if (!el) return
+    const nz = Math.min(MAX_ZOOM, Math.max(1, z))
+    const cy = el.scrollTop + y
+    const pi = Math.max(0, Math.floor(cy / step))
+    const f = Math.min(1, (cy - pi * step) / ph)
+    pending.current = { x: left == null ? x : 0, y, cx: left == null ? el.scrollLeft + x : left / (nz / zoom), pi, f, k: nz / zoom }
+    setZoom(nz)
+  }
+  const colZoom = land ? 1.8 : 2.05
+  const doubleTap = (x: number, y: number) => {
+    const el = box.current
+    if (!el) return
+    if (zoom > 1.05) return zoomTo(1, x, y)
+    const right = el.scrollLeft + x > pw / 2
+    const nz = colZoom
+    zoomTo(nz, x, y, right ? bw * nz - el.clientWidth : 0)
+  }
+  // Gestes : deux doigts = zoom (aperçu fluide pendant le geste) ; double appui.
+  const pinch = useRef<{ d: number; x: number; y: number; s: number } | null>(null)
+  const tap = useRef<{ x: number; y: number; t: number; moved: boolean; last: number; lx: number; ly: number }>({ x: 0, y: 0, t: 0, moved: false, last: 0, lx: 0, ly: 0 })
+  const rel = (t: React.Touch) => {
+    const r = box.current!.getBoundingClientRect()
+    return { x: t.clientX - r.left, y: t.clientY - r.top }
+  }
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const a = rel(e.touches[0])
+      const b = rel(e.touches[1])
+      pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, s: 1 }
+      const el = box.current!
+      if (strip.current) strip.current.style.transformOrigin = `${el.scrollLeft + pinch.current.x}px ${el.scrollTop + pinch.current.y}px`
+      tap.current.moved = true
+    } else if (e.touches.length === 1) {
+      const p = rel(e.touches[0])
+      Object.assign(tap.current, { x: p.x, y: p.y, t: Date.now(), moved: false })
+    }
+  }
+  const onTouchMove = (e: React.TouchEvent) => {
+    const pc = pinch.current
+    if (pc && e.touches.length === 2) {
+      const a = rel(e.touches[0])
+      const b = rel(e.touches[1])
+      pc.s = Math.min(MAX_ZOOM / zoom, Math.max(1 / zoom, Math.hypot(a.x - b.x, a.y - b.y) / pc.d))
+      if (strip.current) strip.current.style.transform = `scale(${pc.s})`
+    } else if (e.touches.length === 1) {
+      const p = rel(e.touches[0])
+      if (Math.hypot(p.x - tap.current.x, p.y - tap.current.y) > 12) tap.current.moved = true
+    }
   }
   const onTouchEnd = (e: React.TouchEvent) => {
-    const st = swipe.current
-    swipe.current = null
-    if (!st || e.changedTouches.length !== 1) return
-    const dx = e.changedTouches[0].clientX - st.x
-    const dy = e.changedTouches[0].clientY - st.y
-    if (Date.now() - st.t > 800 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return
-    if (land) return dx < 0 ? stepNext() : stepPrev() // paysage : colonne par colonne
-    if (dx < 0 && st.atR && at < book.pages.length - 1) onAt(at + 1)
-    else if (dx > 0 && st.atL && at > 0) onAt(at - 1)
-  }
-  const [side, setSide] = useState<0 | 1>(0)
-  const [err, setErr] = useState('')
-  const toggleCol = () => {
-    localStorage.setItem('alibaby.guideCol', colMode ? '0' : '1')
-    setColMode(!colMode)
-    setExtra(1)
-  }
-  // Va à la colonne gauche / droite (glisser marche aussi, avec arrêt sur chaque colonne).
-  const goSide = (k: 0 | 1) => {
-    const el = box.current
-    if (!el) return
-    el.scrollTo({ left: k ? el.scrollWidth - el.clientWidth : 0, top: 0, behavior: 'smooth' })
-  }
-  const goToc = () => (toc == null ? undefined : at === toc ? goSide(0) : onAt(toc))
-  // Paysage : colonne de gauche → colonne de droite → page suivante (et l'inverse en arrière).
-  const startRight = useRef(false)
-  const stepNext = () => {
-    if (side === 0) return goSide(1)
-    if (at < book.pages.length - 1) onAt(at + 1)
-  }
-  const stepPrev = () => {
-    if (side === 1) return goSide(0)
-    if (at > 0) {
-      startRight.current = true
-      onAt(at - 1)
+    const pc = pinch.current
+    if (pc && e.touches.length < 2) {
+      pinch.current = null
+      if (strip.current) strip.current.style.transform = ''
+      if (Math.abs(pc.s - 1) > 0.02) zoomTo(zoom * pc.s, pc.x, pc.y)
+      return
     }
+    if (e.touches.length || tap.current.moved || Date.now() - tap.current.t > 300) return
+    const tp = tap.current
+    if (Date.now() - tp.last < 320 && Math.hypot(tp.x - tp.lx, tp.y - tp.ly) < 40) {
+      tp.last = 0
+      e.preventDefault()
+      doubleTap(tp.x, tp.y)
+    } else Object.assign(tp, { last: Date.now(), lx: tp.x, ly: tp.y })
   }
-  useEffect(() => {
-    const el = box.current
-    if (!el) return
-    const on = () => setSide(el.scrollLeft > (el.scrollWidth - el.clientWidth) / 2 ? 1 : 0)
-    el.addEventListener('scroll', on, { passive: true })
-    return () => el.removeEventListener('scroll', on)
-  }, [])
-  const p = book.pages[at]
-  useEffect(() => {
-    let task: { cancel: () => void } | null = null
-    let dead = false
-    void (async () => {
-      try {
-        const doc = await getDoc()
-        if (dead || !canvas.current || !box.current) return
-        const w = Math.max(200, box.current.clientWidth) * zoom
-        task = await renderPage(doc, at + 1, canvas.current, w)
-        const ls = await pageLinks(doc, at + 1, w)
-        if (!dead) setLinks(ls)
-        // Nouvelle page : on repart en haut de la colonne de gauche.
-        // (en revenant en arrière en paysage : directement sur la colonne de droite).
-        const el = box.current
-        if (el) el.scrollTo({ left: startRight.current ? el.scrollWidth - el.clientWidth : 0, top: 0 })
-        startRight.current = false
-      } catch (e) {
-        if (!dead) setErr(e instanceof Error ? e.message : String(e))
-      }
-    })()
-    return () => {
-      dead = true
-      task?.cancel()
-    }
-  }, [at, zoom, land])
-  const prev = at > 0 ? book.pages[at - 1] : null
-  const next = at < book.pages.length - 1 ? book.pages[at + 1] : null
-  const label = (pg: typeof p | null, i: number) => (pg?.n != null ? `p. ${pg.n}` : `page ${i + 1}`)
-  const short = (pg: typeof p | null, i: number) => (pg?.n != null ? `${pg.n}` : `${i + 1}`)
+  const goToc = () => toc != null && goPage(toc)
+  const label = (i: number) => (book.pages[i]?.n != null ? `p. ${book.pages[i].n}` : `page ${i + 1}`)
+  const p = book.pages[cur]
+  const pages = []
+  if (bw) for (let i = range[0]; i <= range[1]; i++) {
+    pages.push(
+      <div key={i} className="g-pg" style={{ top: i * step, width: pw, height: ph }}>
+        <PageCanvas i={i} w={Math.round(pw)} onLink={goPage} book={book} />
+      </div>,
+    )
+  }
   return (
-    <div className={`page guide g-view${land ? ' fs' : ''}`}>
-      {!land && <div className="g-vh">
-        <button className="g-back" onClick={onClose}>‹ Résultats</button>
-        {toc != null && <button className="g-toc" onClick={goToc} disabled={at === toc}>☰ Sommaire</button>}
-        <b>{label(p, at)}</b>
-        <span className="muted g-sm g-vt">{p.title || p.chapter}</span>
-      </div>}
-      <div className={`g-canvas${colMode ? ' cols' : ''}`} ref={box} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-        <div className="g-sheet">
-          <canvas ref={canvas} />
-          {links.map((l, i) => (
-            <button key={i} className="g-link" style={{ left: l.left, top: l.top, width: l.width, height: l.height }} aria-label={`Aller à la page ${book.pages[l.to]?.n ?? l.to + 1}`} onClick={() => onAt(l.to)} />
-          ))}
-          {colMode && <><i className="g-snap l" /><i className="g-snap r" /></>}
+    <div className={`page guide g-view g-reader${land ? ' fs' : ''}`}>
+      {!land && (
+        <div className="g-vh">
+          <button className="g-back" onClick={onClose}>‹ Résultats</button>
+          {toc != null && <button className="g-toc" onClick={goToc} disabled={cur === toc}>☰ Sommaire</button>}
+          <b>{label(cur)}</b>
+          <span className="muted g-sm g-vt">{p?.title || p?.chapter}</span>
         </div>
-        {err && <div className="g-err">{err}</div>}
+      )}
+      <div
+        className="g-canvas g-scroll"
+        ref={box}
+        onScroll={onScroll}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onDoubleClick={(e) => {
+          const r = box.current!.getBoundingClientRect()
+          doubleTap(e.clientX - r.left, e.clientY - r.top)
+        }}
+      >
+        <div ref={strip} className="g-strip" style={{ width: pw || '100%', height: n * step }}>{pages}</div>
       </div>
       {land && (
         <>
-          <button className="fs-btn fs-nav fs-l" disabled={!prev && side === 0} aria-label="Colonne précédente" onClick={stepPrev}>‹</button>
-          <button className="fs-btn fs-nav fs-r" disabled={!next && side === 1} aria-label="Colonne suivante" onClick={stepNext}>›</button>
           <button className="fs-btn fs-x" aria-label="Fermer le livre" onClick={onClose}>✕</button>
           {toc != null && <button className="fs-btn fs-toc" aria-label="Sommaire" onClick={goToc}>☰</button>}
-          <span className="fs-pg">{label(p, at)} · colonne {side + 1}/2</span>
         </>
       )}
-      {!land && <div className="g-pnav">
-        <button disabled={!prev} aria-label="Page précédente" onClick={() => onAt(at - 1)}>‹ {prev ? short(prev, at - 1) : ''}</button>
-        <div className="g-zoom">
-          {colMode && (
-            <span className="g-cols" role="group" aria-label="Colonne">
-              <button className={side === 0 ? 'on' : ''} onClick={() => goSide(0)} aria-label="Colonne de gauche">◧</button>
-              <button className={side === 1 ? 'on' : ''} onClick={() => goSide(1)} aria-label="Colonne de droite">◨</button>
-            </span>
-          )}
-          <button className="g-mode" onClick={toggleCol} aria-label={colMode ? 'Voir la page entière' : 'Lire colonne par colonne'}>{colMode ? 'Page' : 'Colonne'}</button>
-          <button aria-label="Dézoomer" disabled={extra <= 1} onClick={() => setExtra((z) => Math.max(1, +(z - 0.25).toFixed(2)))}>−</button>
-          <button aria-label="Zoomer" disabled={zoom >= 3.2} onClick={() => setExtra((z) => +(z + 0.25).toFixed(2))}>+</button>
-        </div>
-        <button disabled={!next} aria-label="Page suivante" onClick={() => onAt(at + 1)}>{next ? short(next, at + 1) : ''} ›</button>
-      </div>}
+      <span className="fs-pg g-pill">{label(cur)} / {book.pages[n - 1]?.n ?? n}{zoom > 1.05 ? ` · × ${zoom.toFixed(1).replace('.', ',')}` : ''}</span>
     </div>
   )
 }
