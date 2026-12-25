@@ -26,7 +26,8 @@ function LatchCard({ feed, prevT, onDone }: { feed: Feed; prevT: number | null; 
   const done = CRIT.every((c) => v[c.k] != null)
   const score = done ? latchScore(v as Latch) : null
   return (
-    <div className="card al-latch">
+    <div className="gq-back" onClick={onDone}>
+    <div className="card al-latch al-float" role="dialog" onClick={(e) => e.stopPropagation()}>
       <h2>Comment s’est passée la tétée de {hhmm(feed.ts)} ?</h2>
       {CRIT.map((c) => (
         <div key={c.k} className="lrow">
@@ -59,6 +60,7 @@ function LatchCard({ feed, prevT, onDone }: { feed: Feed; prevT: number | null; 
         </button>
       </div>
       <div className="note">Repère pour suivre l’évolution, pas un diagnostic. « T » reprend la dernière valeur.</div>
+    </div>
     </div>
   )
 }

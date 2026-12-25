@@ -47,8 +47,15 @@ export function SettingsPage({ s }: { s: State }) {
   const nMeasures = liveMeasures(s.measures).length
   const lastWeight = [...liveMeasures(s.measures)].reverse().find((m) => m.weightG) ?? null
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0))
-  // Sections pliables : toutes pliées à l'ouverture de Réglages ; un appui sur le titre déplie.
-  const [openSec, setOpenSec] = useState<string[]>([])
+  // Sections : un bouton par section ; un appui ouvre la section en fenêtre flottante (une seule à la fois).
+  const [open1, setOpen1] = useState<string | null>(null)
+  const openSec = open1 ? [open1] : []
+  const close = () => setOpen1(null)
+  useBackClose(open1 != null, close)
+  useEffect(() => {
+    document.documentElement.classList.toggle('dock-float', open1 != null)
+    return () => document.documentElement.classList.remove('dock-float')
+  }, [open1])
   const pageRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     pageRef.current?.querySelectorAll<HTMLElement>(':scope > .card').forEach((c) => {
@@ -62,12 +69,13 @@ export function SettingsPage({ s }: { s: State }) {
     const h = (e.target as HTMLElement).closest('h2')
     if (!h || h.parentElement?.parentElement !== pageRef.current) return
     const t = h.textContent ?? ''
-    setOpenSec((o) => (o.includes(t) ? o.filter((x) => x !== t) : [...o, t]))
+    setOpen1((o) => (o === t ? null : t))
   }
 
   return (
     <div className="page settings-page" ref={pageRef} onClick={onFold}>
       <div className="topbar"><h1>Réglages</h1></div>
+      {open1 && <div className="set-veil" onClick={(e) => { e.stopPropagation(); close() }} />}
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h2>Bébé</h2>

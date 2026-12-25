@@ -1178,3 +1178,14 @@ button.list-head h2 { flex: 1; margin: 0; }
 .vs-veil:has(.dp-sheet) { align-items: center; padding: 18px; }
 .dp-sheet { border-radius: 22px; max-height: calc(100dvh - 36px); overflow-y: auto; padding-bottom: 18px; box-shadow: 0 14px 44px rgba(0,0,0,.32); animation: fadein .15s; }
 .dock.float .edit-actions { position: sticky; bottom: 0; z-index: 1; background: var(--surface); padding: 8px 0 2px; margin-bottom: -2px; box-shadow: 0 -8px 10px -8px rgba(0,0,0,.18); }
+
+/* LATCH : fenêtre flottante */
+.al-float { width: 100%; max-width: 480px; max-height: calc(100dvh - 36px); overflow-y: auto; border-radius: 22px; box-shadow: 0 14px 44px rgba(0,0,0,.32); }
+/* Réglages : sections en boutons, ouvertes en fenêtre flottante */
+.settings-page > .fold-card.folded { border-radius: 10px; padding: 13px 14px; margin-bottom: -4px; }
+.settings-page > .fold-card.folded > h2 { font-size: 15px; }
+.settings-page > .fold-card.folded > h2::after { transform: rotate(-45deg); margin-top: 0; }
+.set-veil { position: fixed; inset: 0; z-index: 56; background: rgba(20,20,24,.45); animation: fadein .15s; }
+.settings-page > .fold-card:not(.folded) { position: fixed; z-index: 57; inset: 0; margin: auto; height: fit-content; width: calc(100% - 24px); max-width: 536px; max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 36px); overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; box-shadow: 0 14px 44px rgba(0,0,0,.32); animation: fadein .15s; }
+.settings-page > .fold-card:not(.folded) > h2 { position: sticky; top: -16px; z-index: 1; background: var(--surface); margin: -16px -16px 4px; padding: 16px 16px 8px; }
+.settings-page > .fold-card:not(.folded) > h2::after { content: '✕'; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--surface-2); transform: none; margin: 0; display: grid; place-items: center; font-size: 13px; color: var(--text); }
