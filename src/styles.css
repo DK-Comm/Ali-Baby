@@ -1276,3 +1276,9 @@ button.list-head h2 { flex: 1; margin: 0; }
 .hc-name input { width: 20px; height: 20px; accent-color: var(--accent); }
 .hc-mv { width: 36px; height: 36px; border-radius: 10px; background: var(--surface); font-size: 17px; font-weight: 700; color: var(--text); }
 .hc-mv:disabled { opacity: .3; }
+
+/* Observation : la zone s'agrandit avec le texte */
+.obs { align-items: flex-end; }
+.obs-ta { resize: none !important; overflow: hidden; line-height: 1.35; min-height: 40px; font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rem-float { display: flex; flex-direction: column; gap: 10px; max-height: calc(100dvh - 36px); overflow-y: auto; }
+.rem-note { font-size: 13px; }

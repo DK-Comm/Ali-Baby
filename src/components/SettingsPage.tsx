@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { exportXlsx } from '../exportXlsx'
 import { AlarmCheck } from './AlarmCheck'
 import { UpdateCard } from './UpdateCard'
+import { RemindersEditor } from './Reminders'
 import { aiKey, aiModel, AiModel, AI_MODELS, setAiKey, setAiModel } from '../guide/ai'
 import { liveMeasures } from '../growth/model'
 import { liveFeeds, newId } from '../model'
 import { onSheetStatus, pushSheet, sheetStatus } from '../sheets'
-import { setSkin, connectGithub, disconnectGithub, logout, resetData, saveSettings, setReminders, State, syncNow } from '../store'
+import { setSkin, connectGithub, disconnectGithub, logout, resetData, saveSettings, State, syncNow } from '../store'
 
 export function SettingsPage({ s }: { s: State }) {
   const st = s.settings
@@ -119,23 +120,7 @@ export function SettingsPage({ s }: { s: State }) {
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2>Rappels avant le biberon</h2>
-        {s.reminders.length === 0 && <div className="muted">Aucun rappel : pas de notification.</div>}
-        {s.reminders.map((m, i) => {
-          const change = (v: number) => setReminders(s.reminders.map((x, j) => (j === i ? v : x)))
-          return (
-            <div key={m} className="row between reminder">
-              <span><b>{m ? `${m} min avant` : 'À l’heure du biberon'}</b></span>
-              <span className="row" style={{ gap: 6 }}>
-                <button className="step sm" aria-label={`Rappel ${m} min : 5 minutes de moins`} disabled={m <= 0} onClick={() => change(m - 5)}>−</button>
-                <button className="step sm" aria-label={`Rappel ${m} min : 5 minutes de plus`} disabled={m >= 120} onClick={() => change(m + 5)}>+</button>
-                <button className="step sm" aria-label={`Supprimer le rappel ${m} min`} onClick={() => setReminders(s.reminders.filter((_, j) => j !== i))}>×</button>
-              </span>
-            </div>
-          )
-        })}
-        {s.reminders.length < 6 && (
-          <button className="btn" onClick={() => setReminders([...s.reminders, (s.reminders.length ? Math.max(...s.reminders) : 0) + 5])}>+ Ajouter un rappel</button>
-        )}
+        <RemindersEditor reminders={s.reminders} />
         <div className="muted">Une notification par rappel. L’alarme sonore (biberon − temps de préparation) se règle sur l’accueil, carte « Alarme et rappels ». Réglages propres à ce téléphone : chaque parent a les siens.</div>
       </div>
 

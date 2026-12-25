@@ -101,8 +101,15 @@ function Extras({ v, onChange }: { v: Extra; onChange: (p: Partial<Extra>) => vo
   const press = useRef<ReturnType<typeof setTimeout>>(undefined)
   const fired = useRef(false)
   const [text, setText] = useState(v.notes)
-  const input = useRef<HTMLInputElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => setText(v.notes), [v.notes])
+  // La zone grandit avec la note : on lit tout sans faire défiler la ligne.
+  useLayoutEffect(() => {
+    const el = input.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }, [text])
   const setTemp = (x: number | null) => onChange({ tempC: x == null ? null : Math.round(Math.min(42, Math.max(34, x)) * 10) / 10 })
   const tempTxt = v.tempC != null ? `${v.tempC.toFixed(1).replace('.', ',')} °C` : null
   const speak = async () => {
@@ -176,9 +183,10 @@ function Extras({ v, onChange }: { v: Extra; onChange: (p: Partial<Extra>) => vo
         </div>
       )}
       <div className="obs">
-        <input
+        <textarea
           ref={input}
-          className="input"
+          rows={1}
+          className="input obs-ta"
           placeholder="Observation…"
           aria-label="Observation"
           value={text}

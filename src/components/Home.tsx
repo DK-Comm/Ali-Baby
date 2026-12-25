@@ -4,6 +4,7 @@ import { AlarmWarning } from './AlarmCheck'
 import { lastIntake, bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, fmtMl, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useEffect, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
+import { RemindersEditor } from './Reminders'
 import { saveSettings, setAlarmOpen, setListOpen, setUpcomingOpen, setChartOpen, setChartView, setAlarmSound, setAlarmVolume, setHomeHidden, setHomeOrder, setPrepMin, State, toggleTheme } from '../store'
 import { CardDef, SortableCards } from './SortableCards'
 import { DayChart } from './Charts'
@@ -259,6 +260,8 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const otherFirst = !!who[0] && !sameName(who[0], s.profile?.name ?? '')
   const weight = trend(series(liveMeasures(s.measures), 'weightG'))
   const [editing, setEditing] = useState(false)
+  const [remOpen, setRemOpen] = useState(false)
+  useBackClose(remOpen, () => setRemOpen(false))
   useBackClose(editing, () => setEditing(false))
   const dark = s.theme === 'dark' || (s.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
   const cards: CardDef[] = [
@@ -306,7 +309,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
             <span className="prep-v"><b className="num">{s.prepMin} min</b><small>préparation (alarme avant le biberon)</small></span>
             <button className="step sm" aria-label="Préparation : 5 minutes de plus" disabled={s.prepMin >= 60} onClick={() => setPrepMin(s.prepMin + 5)}>+</button>
           </div>
-          <button className="lead" onClick={goSettings} aria-label="Modifier les rappels">
+          <button className="lead" onClick={() => setRemOpen(true)} aria-label="Modifier les rappels">
             <span className="muted">Notifications</span>
             <span className="tags">
               {s.reminders.length === 0 && <span className="tag">aucune</span>}
@@ -502,6 +505,19 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           </div>
         )
       })()}
+      {remOpen && (
+        <div className="gq-back" onClick={() => setRemOpen(false)}>
+          <div className="gq rem-float" role="dialog" aria-label="Notifications avant le biberon" onClick={(e) => e.stopPropagation()}>
+            <div className="gq-h">
+              <b>Notifications avant le biberon</b>
+              <button className="gq-x" aria-label="Fermer" onClick={() => setRemOpen(false)}>✕</button>
+            </div>
+            <RemindersEditor reminders={s.reminders} />
+            <div className="muted rem-note">Une notification par rappel. Réglage propre à ce téléphone : chaque parent a les siens.</div>
+            <button className="cta" onClick={() => setRemOpen(false)}>OK</button>
+          </div>
+        </div>
+      )}
       <button className="btn ghost custom" onClick={() => setEditing(true)}>Personnaliser l’accueil</button>
     </div>
   )
