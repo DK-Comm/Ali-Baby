@@ -418,7 +418,8 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
       if (l !== wasLand) setZoom(1) // en tournant le téléphone : page à la largeur de l'écran
       wasLand = l
       setLand(l)
-      setBw(el.clientWidth)
+      // En paysage, la page est un peu plus étroite que l'écran : marges pour les boutons, rien de rogné.
+      setBw(l ? Math.round(el.clientWidth * 0.86) : el.clientWidth)
     }
     on()
     const ro = new ResizeObserver(on)
@@ -439,10 +440,23 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
     setRange((r) => (r[0] === first && r[1] === last ? r : [first, last]))
     const c = Math.min(n - 1, Math.max(0, Math.floor((el.scrollTop + el.clientHeight * 0.3) / step)))
     setCur(c)
+    // Aimant : à la fin du défilement (zoom 1, doigt levé), une page dont le haut est proche du haut de l'écran s'y cale.
+    clearTimeout(snapT.current)
+    if (zoom <= 1.05 && !touching.current) snapT.current = setTimeout(snap, 140)
     if (c !== reported.current) {
       reported.current = c
       onAt(c)
     }
+  }
+  const snapT = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const touching = useRef(false)
+  const snap = () => {
+    const el = box.current
+    if (!el || !step || zoom > 1.05 || touching.current) return
+    const k = Math.round(el.scrollTop / step)
+    const target = k * step
+    const d = Math.abs(el.scrollTop - target)
+    if (d > 1 && d < el.clientHeight * 0.35) el.scrollTo({ top: target, behavior: 'smooth' })
   }
   const goPage = (i: number) => {
     const el = box.current
@@ -493,7 +507,7 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
     pending.current = { x: left == null ? x : 0, y, cx: left == null ? el.scrollLeft + x : left / (nz / zoom), pi, f, k: nz / zoom }
     setZoom(nz)
   }
-  const colZoom = land ? 1.8 : 2.05
+  const colZoom = land ? 2.1 : 2.05
   const doubleTap = (x: number, y: number) => {
     const el = box.current
     if (!el) return
@@ -510,6 +524,8 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
     return { x: t.clientX - r.left, y: t.clientY - r.top }
   }
   const onTouchStart = (e: React.TouchEvent) => {
+    touching.current = true
+    clearTimeout(snapT.current)
     if (e.touches.length === 2) {
       const a = rel(e.touches[0])
       const b = rel(e.touches[1])
@@ -535,6 +551,11 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
     }
   }
   const onTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length === 0) {
+      touching.current = false
+      clearTimeout(snapT.current)
+      snapT.current = setTimeout(snap, 220) // l'élan du doigt continue : on cale après
+    }
     const pc = pinch.current
     if (pc && e.touches.length < 2) {
       pinch.current = null
@@ -583,7 +604,7 @@ function Viewer({ book, at, onAt, onClose }: { book: Book; at: number; onAt: (at
           doubleTap(e.clientX - r.left, e.clientY - r.top)
         }}
       >
-        <div ref={strip} className="g-strip" style={{ width: pw || '100%', height: n * step }}>{pages}</div>
+        <div ref={strip} className="g-strip" style={{ width: pw || '100%', height: n * step, margin: '0 auto' }}>{pages}</div>
       </div>
       {land && (
         <>

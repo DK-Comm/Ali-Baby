@@ -1282,3 +1282,4 @@ button.list-head h2 { flex: 1; margin: 0; }
 .obs-ta { resize: none !important; overflow: hidden; line-height: 1.35; min-height: 40px; font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rem-float { display: flex; flex-direction: column; gap: 10px; max-height: calc(100dvh - 36px); overflow-y: auto; }
 .rem-note { font-size: 13px; }
+
