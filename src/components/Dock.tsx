@@ -217,15 +217,23 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
     const el = box.current
     if (!el) return
     const root = document.documentElement.style
-    const ro = new ResizeObserver(() => root.setProperty('--dock-h', `${el.offsetHeight}px`))
+    const ro = new ResizeObserver(() => root.setProperty('--dock-h', el.classList.contains('float') ? '0px' : `${el.offsetHeight}px`))
     ro.observe(el)
     return () => {
       ro.disconnect()
       root.setProperty('--dock-h', '0px')
     }
   }, [])
+  // Bandeau biberon ouvert : fenêtre flottante au centre (page assombrie, bouton du cadran masqué).
+  const float = open && name === 'biberon'
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('dock-float', float)
+    return () => document.documentElement.classList.remove('dock-float')
+  }, [float])
   return (
-    <div ref={box} className={`dock col dock-${name}${live ? ' on' : ''}${open ? '' : ' closed'}`} aria-label={`Bandeau ${name} ${icon}`}>
+    <>
+    {float && <div className="dock-dim" onClick={() => onOpen(false)} />}
+    <div ref={box} className={`dock col dock-${name}${live ? ' on' : ''}${open ? '' : ' closed'}${float ? ' float' : ''}`} aria-label={`Bandeau ${name} ${icon}`}>
       {open ? (
         <>
           <div className="dock-grip" aria-hidden="true" {...grab}><i /></div>
@@ -238,6 +246,7 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
         </>
       )}
     </div>
+    </>
   )
 }
 

@@ -1167,3 +1167,10 @@ button.list-head h2 { flex: 1; margin: 0; }
 /* Parle : fiche en carte flottante au centre */
 .pa-back { align-items: center; padding: 18px; }
 .pa-sheet { border-radius: 22px; padding-bottom: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+
+/* Bandeau biberon ouvert : fenêtre flottante */
+.dock-dim { position: fixed; inset: 0; z-index: 55; background: rgba(20,20,24,.45); animation: fadein .15s; }
+.dock.float { position: fixed; z-index: 56; inset: 0; margin: auto; height: fit-content; width: calc(100% - 24px); max-width: 536px; border: 0; border-radius: 22px; padding: 12px 14px 14px; box-shadow: 0 14px 44px rgba(0,0,0,.32); }
+.dock.float.on { border: 0; box-shadow: 0 0 0 2px var(--accent), 0 14px 44px rgba(0,0,0,.32); }
+.dock.float .dock-body { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 70px); }
+.dock-float .dial-fab { display: none; }

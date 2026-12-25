@@ -69,7 +69,7 @@ const load = (): State => {
     homeHidden: ['waste', 'weight'],
     growthDockOpen: true,
     statsOrder: [],
-    dockOpen: true,
+    dockOpen: false,
     alarmOpen: true,
     listOpen: true,
     upcomingOpen: true,
@@ -92,7 +92,8 @@ const load = (): State => {
       s.homeOrder.splice(at < 0 ? 1 : at + 1, 0, 'upcoming')
     }
     if (!Array.isArray(s.reminders)) s.reminders = typeof s.leadMin === 'number' ? cleanReminders([...base.reminders, s.leadMin]) : base.reminders
-    return { ...base, ...s, settings: { ...DEFAULT_SETTINGS, ...s.settings }, sync: { ...base.sync, lastAt: s.sync?.lastAt ?? null } }
+    // La fenêtre biberon (flottante) démarre toujours fermée.
+    return { ...base, ...s, dockOpen: false, settings: { ...DEFAULT_SETTINGS, ...s.settings }, sync: { ...base.sync, lastAt: s.sync?.lastAt ?? null } }
   } catch {
     return base
   }
