@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { dayKey, newId } from '../model'
 import { deleteMeasure, saveMeasure, State, setGrowthDockOpen } from '../store'
 import { Shell } from '../components/Dock'
+import { useBackClose } from '../backStack'
 import { liveMeasures, Measure, measuredBy, Metric, MetricKey, METRICS, Point, series, trend } from './model'
 import { Ruler } from './Ruler'
 import { PERCENTILES, percentileOf, Sex, valueAt, WHO, zScore } from './who'
@@ -124,7 +125,7 @@ function Curve({ pts, metric, birth, sex }: { pts: Point[]; metric: Metric; birt
   )
 }
 
-function Entry({ s, sorted, date, setDate, metricKey: key, setKey, single, onOpen }: { s: State; sorted: Measure[]; date: string; setDate: (d: string) => void; metricKey: MetricKey; setKey: (k: MetricKey) => void; single: boolean; onOpen: (o: boolean) => void }) {
+function Entry({ s, sorted, date, setDate, metricKey: key, setKey }: { s: State; sorted: Measure[]; date: string; setDate: (d: string) => void; metricKey: MetricKey; setKey: (k: MetricKey) => void }) {
   const metric = METRICS.find((m) => m.key === key)!
   const pts = series(sorted, key)
   const today = dayKey(new Date())
@@ -154,13 +155,13 @@ function Entry({ s, sorted, date, setDate, metricKey: key, setKey, single, onOpe
   }
   const when = date === today ? 'aujourd’hui' : frDate(date, { day: 'numeric', month: 'short', year: '2-digit' })
   return (
-    <Shell open={s.growthDockOpen} onOpen={onOpen} icon="⚖️" name="poids" label="Nouvelle mesure">
+    <Shell open={s.growthDockOpen} onOpen={setGrowthDockOpen} icon="⚖️" name="poids" label="Nouvelle mesure">
       <div className="side growth-dock">
-        {single ? <h3 className="gr-single">{metric.label}</h3> : <div className="seg" role="tablist">
+        <div className="seg" role="tablist">
           {METRICS.map((m) => (
             <button key={m.key} role="tab" aria-selected={m.key === key} className={m.key === key ? 'on' : ''} onClick={() => setKey(m.key)}>{m.short}</button>
           ))}
-        </div>}
+        </div>
         <label className="g-date">
           <span className="muted">Date de la mesure</span>
           <input type="date" value={date} max={today} min={s.settings.birthDate || undefined} onChange={(e) => pick(e.target.value)} />
@@ -187,16 +188,70 @@ function Entry({ s, sorted, date, setDate, metricKey: key, setKey, single, onOpe
   )
 }
 
+const pad = (n: number) => String(n).padStart(2, '0')
+const localStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+
+/** Carte flottante (appui long sur une carte) : la valeur, la réglette, l'horodatage et « Enregistrer ». */
+function QuickMeasure({ s, sorted, metricKey: key, onClose }: { s: State; sorted: Measure[]; metricKey: MetricKey; onClose: () => void }) {
+  useBackClose(true, onClose)
+  const metric = METRICS.find((m) => m.key === key)!
+  const [stamp, setStamp] = useState(() => localStamp(new Date()))
+  const date = stamp.slice(0, 10)
+  const time = stamp.slice(11, 16)
+  const pts = series(sorted, key)
+  const before = pts.filter((p) => p.date < date)
+  const prev = before.length ? before[before.length - 1] : null
+  const existing = sorted.find((m) => m.date === date)
+  const own = existing?.[key] ?? null
+  const [value, setValue] = useState<number>(() => own ?? prev?.value ?? (pts.length ? pts[pts.length - 1].value : metric.start))
+  const pick = useRef<HTMLInputElement>(null)
+  const today = dayKey(new Date())
+  const when = date === today ? 'Aujourd’hui' : date === dayKey(new Date(Date.now() - 864e5)) ? 'Hier' : frDate(date, { day: 'numeric', month: 'short', year: '2-digit' })
+  const save = () => {
+    saveMeasure({
+      ...(existing ?? { id: newId(), date, weightG: null, heightCm: null, headCm: null, author: s.profile?.name ?? '', updatedAt: '' }),
+      [key]: value,
+      by: measuredBy(existing, s.settings.birthDate),
+      times: { ...existing?.times, [key]: time },
+    })
+    onClose()
+  }
+  return (
+    <div className="gq-back" onClick={onClose}>
+      <div className="gq" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={metric.label}>
+        <div className="gq-h">
+          <b>{metric.label}</b>
+          <button className="gq-x" aria-label="Fermer" onClick={onClose}>✕</button>
+        </div>
+        <div className="gq-v num">{metric.fmt(value)}</div>
+        <div className="gq-d muted">
+          {own != null ? `déjà saisie ce jour : ${metric.fmt(own)}` : prev ? (value !== prev.value ? `${value > prev.value ? '+' : '−'}${metric.fmtDelta(Math.abs(value - prev.value))} depuis le ${frDate(prev.date, { day: 'numeric', month: 'short' })}` : `comme le ${frDate(prev.date, { day: 'numeric', month: 'short' })}`) : 'première mesure'}
+        </div>
+        <Ruler metric={metric} value={value} onChange={setValue} />
+        <div className="gq-t">
+          <button onClick={() => (pick.current?.showPicker ? pick.current.showPicker() : pick.current?.focus())}>{when} · {time} ✎</button>
+          <input
+            ref={pick}
+            type="datetime-local"
+            value={stamp}
+            max={localStamp(new Date())}
+            min={s.settings.birthDate ? `${s.settings.birthDate}T00:00` : undefined}
+            onChange={(e) => e.target.value && setStamp(e.target.value.slice(0, 16))}
+            aria-label="Date et heure de la mesure"
+          />
+        </div>
+        <button className="cta" onClick={save}>{own != null ? 'Corriger' : 'Enregistrer'}</button>
+      </div>
+    </div>
+  )
+}
+
 export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) {
   const sorted = liveMeasures(s.measures)
   const [date, setDate] = useState(() => dayKey(new Date()))
   const [key, setKey] = useState<MetricKey>('weightG')
-  // Ouverte depuis une carte : seulement la réglette de cette mesure ; depuis la barre du bas : les 3 onglets.
-  const [single, setSingle] = useState(false)
-  const openDock = (o: boolean) => {
-    if (o) setSingle(false)
-    setGrowthDockOpen(o)
-  }
+  // Appui long sur une carte : carte flottante de cette mesure ; la barre du bas ouvre la saisie complète.
+  const [quick, setQuick] = useState<MetricKey | null>(null)
   // Appui long (0,5 s) sur une carte : ouvre la saisie de cette mesure. Annulé si le doigt bouge (défilement).
   const [holding, setHolding] = useState<MetricKey | null>(null)
   const press = useRef<{ t: number; x: number; y: number } | null>(null)
@@ -215,9 +270,7 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
         press.current = null
         setHolding(null)
         navigator.vibrate?.(20)
-        setKey(k)
-        setSingle(true)
-        setGrowthDockOpen(true)
+        setQuick(k)
       }, HOLD_MS),
     }
   }
@@ -301,7 +354,8 @@ export function Growth({ s, goSettings }: { s: State; goSettings: () => void }) 
           </div>
         </div>
       </div>
-      <Entry s={s} sorted={sorted} date={date} setDate={setDate} metricKey={key} setKey={setKey} single={single} onOpen={openDock} />
+      <Entry s={s} sorted={sorted} date={date} setDate={setDate} metricKey={key} setKey={setKey} />
+      {quick && <QuickMeasure s={s} sorted={sorted} metricKey={quick} onClose={() => setQuick(null)} />}
     </>
   )
 }

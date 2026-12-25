@@ -9,6 +9,8 @@ export interface Measure {
   author: string
   /** Qui a mesuré : professionnel (va dans le carnet de vaccination) ou maison. Absent = maison, sauf le jour de la naissance. */
   by?: 'pro' | 'home'
+  /** Heure de chaque mesure (HH:MM), quand elle a été saisie depuis la carte flottante. */
+  times?: Partial<Record<MetricKey, string>>
   updatedAt: string
   deleted?: boolean
 }
