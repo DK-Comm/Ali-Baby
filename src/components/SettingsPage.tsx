@@ -375,6 +375,7 @@ const SKINS: { id: string; label: string; icon: string; bg: string }[] = [
   { id: 'lavande', label: 'Lavande', icon: '🌙', bg: '#8b5cf6' },
   { id: 'menthe', label: 'Menthe', icon: '🍋', bg: '#1fae6b' },
   { id: 'ourson', label: 'Ourson', icon: '🧸', bg: '#c4773b' },
+  { id: 'gunmetal', label: 'Gunmetal', icon: '⚙', bg: 'linear-gradient(135deg,#f2f3f5,#7d848e 50%,#24272b)' },
   { id: 'arc', label: 'Arc-en-ciel', icon: '🌈', bg: 'linear-gradient(135deg,#ff7aa8,#ffb547,#6fd38f,#58b5ff,#a585ff)' },
 ]
 
