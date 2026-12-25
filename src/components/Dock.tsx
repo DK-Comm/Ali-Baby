@@ -225,7 +225,7 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
     }
   }, [])
   // Bandeau biberon ouvert : fenêtre flottante au centre (page assombrie, bouton du cadran masqué).
-  const float = open && name === 'biberon'
+  const float = open && (name === 'biberon' || name === 'de correction')
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('dock-float', float)
     return () => document.documentElement.classList.remove('dock-float')
@@ -555,7 +555,6 @@ function Edit({ initial, no, onClose, names }: { initial: Feed; no: number; onCl
   }
   return (
     <>
-      <div className="scrim sp-scrim" onClick={onClose} />
       <Shell open onOpen={(o) => !o && onClose()} icon="✎" name="de correction" label="">
         <Head no={no} feed={f} pill="modification" onTime={(ts) => setF({ ...f, ts })} onClose={onClose} names={names} onAuthor={(author) => setF({ ...f, author })} />
         <Bottles
@@ -574,7 +573,7 @@ function Edit({ initial, no, onClose, names }: { initial: Feed; no: number; onCl
         />
         <div className="sp-sec"><Extras v={f} onChange={(p) => setF({ ...f, ...p })} /></div>
         <Breast feed={f} onSet={(total) => setF(withBreast(f, Math.max(0, total - secs.R), Math.min(secs.R, total)))} />
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row edit-actions" style={{ gap: 8 }}>
           <button
             className="btn danger"
             onClick={() => {

@@ -1174,3 +1174,7 @@ button.list-head h2 { flex: 1; margin: 0; }
 .dock.float.on { border: 0; box-shadow: 0 0 0 2px var(--accent), 0 14px 44px rgba(0,0,0,.32); }
 .dock.float .dock-body { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 70px); }
 .dock-float .dial-fab { display: none; }
+/* Couche : fiche en fenêtre flottante */
+.vs-veil:has(.dp-sheet) { align-items: center; padding: 18px; }
+.dp-sheet { border-radius: 22px; max-height: calc(100dvh - 36px); overflow-y: auto; padding-bottom: 18px; box-shadow: 0 14px 44px rgba(0,0,0,.32); animation: fadein .15s; }
+.dock.float .edit-actions { position: sticky; bottom: 0; z-index: 1; background: var(--surface); padding: 8px 0 2px; margin-bottom: -2px; box-shadow: 0 -8px 10px -8px rgba(0,0,0,.18); }
