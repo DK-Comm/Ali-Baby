@@ -225,7 +225,7 @@ export function Shell({ open, onOpen, live, label, children, icon = '🍼', name
     }
   }, [])
   // Bandeau biberon ouvert : fenêtre flottante au centre (page assombrie, bouton du cadran masqué).
-  const float = open && (name === 'biberon' || name === 'de correction')
+  const float = open && (name === 'biberon' || name === 'de correction' || name === 'poids')
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('dock-float', float)
     return () => document.documentElement.classList.remove('dock-float')

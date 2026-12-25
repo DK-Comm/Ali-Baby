@@ -1221,7 +1221,7 @@ button.list-head h2 { flex: 1; margin: 0; }
   box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.35),0 3px 0 #1a1c1f,0 6px 14px rgba(0,0,0,.35);text-shadow:0 -1px 0 rgba(0,0,0,.5)}
 [data-skin='gunmetal'] .cta:active{transform:translateY(2px);box-shadow:inset 0 2px 6px rgba(0,0,0,.5)}
 [data-skin='gunmetal'] .dial-fab{color:#fff;background:radial-gradient(circle at 35% 30%,#7d848e,#3a3f46 60%,#24272b);box-shadow:0 0 0 5px var(--bg),inset 0 1px 0 rgba(255,255,255,.35),0 3px 0 #15171a,0 8px 18px rgba(0,0,0,.45)}
-[data-skin='gunmetal'] .dial-btn{border-radius:14px}
+[data-skin='gunmetal'] .dial-btn{border-radius:50% !important}
 /* curseurs : bille métal sur rainure */
 [data-skin='gunmetal'] .hs input[type='range']::-webkit-slider-runnable-track{background:linear-gradient(90deg,#7d848e var(--p),var(--surface-2) var(--p));box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
 [data-skin='gunmetal'] .hs input[type='range']::-webkit-slider-thumb{border:0;background:radial-gradient(circle at 35% 30%,#fff,#b9bec5 60%,#8c929a);box-shadow:0 2px 0 #6f757d,0 4px 8px rgba(0,0,0,.35)}
