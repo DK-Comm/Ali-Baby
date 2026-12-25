@@ -87,7 +87,7 @@ export function VoiceSheet({ onClose }: { onClose?: () => void }) {
   const who = getState().profile?.name ?? ''
   return (
     <div className="vs-veil" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div className="vs-sheet" role="dialog" aria-label="Commande vocale">
+      <div className="vs-sheet vs-float" role="dialog" aria-label="Commande vocale">
         {step.k === 'listen' && (
           <div className="vs-listen">
             <div className="vs-mic"><Wave size={40} /></div>

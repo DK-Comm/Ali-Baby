@@ -1189,3 +1189,6 @@ button.list-head h2 { flex: 1; margin: 0; }
 .settings-page > .fold-card:not(.folded) { position: fixed; z-index: 57; inset: 0; margin: auto; height: fit-content; width: calc(100% - 24px); max-width: 536px; max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 36px); overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; box-shadow: 0 14px 44px rgba(0,0,0,.32); animation: fadein .15s; }
 .settings-page > .fold-card:not(.folded) > h2 { position: sticky; top: -16px; z-index: 1; background: var(--surface); margin: -16px -16px 4px; padding: 16px 16px 8px; }
 .settings-page > .fold-card:not(.folded) > h2::after { content: '✕'; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--surface-2); transform: none; margin: 0; display: grid; place-items: center; font-size: 13px; color: var(--text); }
+/* Commande vocale : fenêtre flottante */
+.vs-veil:has(.vs-float) { align-items: center; padding: 18px; }
+.vs-float { border-radius: 22px; padding-bottom: 20px; max-height: calc(100dvh - 36px); overflow-y: auto; box-shadow: 0 14px 44px rgba(0,0,0,.32); animation: fadein .15s; }
