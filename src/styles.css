@@ -1192,3 +1192,7 @@ button.list-head h2 { flex: 1; margin: 0; }
 /* Commande vocale : fenêtre flottante */
 .vs-veil:has(.vs-float) { align-items: center; padding: 18px; }
 .vs-float { border-radius: 22px; padding-bottom: 20px; max-height: calc(100dvh - 36px); overflow-y: auto; box-shadow: 0 14px 44px rgba(0,0,0,.32); animation: fadein .15s; }
+/* Bulle Selle / Urine : fenêtre flottante au centre */
+.db-veil { background: rgba(20,20,24,.45); }
+.db { top: 0; bottom: 0 !important; margin: auto; height: fit-content; max-height: calc(100dvh - 36px); overflow-y: auto; left: 12px; right: 12px; border-radius: 22px; padding: 16px; }
+.db-arrow { display: none; }
