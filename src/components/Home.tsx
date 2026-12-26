@@ -1,7 +1,7 @@
 import { useBackClose } from '../backStack'
 import { DiaperCard } from '../diaper/Diapers'
 import { AlarmWarning } from './AlarmCheck'
-import { lastIntake, bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, fmtMl, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
+import { lastMeal, bottlesOf, breastSecs, dayKey, dutyList, dutyNames, Feed, fmtAgeExact, fmtDuration, fmtMl, hhmm, isOpen, myNextFeedAt, predictNext, sameName, slotTimes, toggleDuty, wasteByDay, recommendedMl, Row, rowsForDay, fmtDur } from '../model'
 import { Fragment, useEffect, useState } from 'react'
 import { liveMeasures, METRICS, series, trend } from '../growth/model'
 import { RemindersEditor } from './Reminders'
@@ -150,16 +150,19 @@ const CHECKS: { key: 'urine' | 'stool' | 'vitD' | 'navel'; label: string }[] = [
  * un complément, du sein, une température ou une note. Le laps s'affiche entre deux sessions. Le détail est dans le journal.
  */
 /** Temps écoulé depuis le début du dernier biberon, mis à jour chaque seconde. */
-function SinceLast({ ts, kind }: { ts: string; kind: 'biberon' | 'tétée' }) {
+/** Deux chronos du dernier repas : depuis son début (fréquence des repas) et depuis sa fin (temps de pause). */
+function SinceLast({ meal }: { meal: NonNullable<ReturnType<typeof lastMeal>> }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [])
-  const sec = Math.max(0, Math.floor((now - new Date(ts).getTime()) / 1000))
+  const since = (d: Date) => fmtDur(Math.max(0, Math.floor((now - d.getTime()) / 1000)))
+  const dur = meal.end ? fmtDur(Math.max(0, Math.round((meal.end.getTime() - meal.start.getTime()) / 1000))) : null
   return (
-    <div className="f-chrono num" aria-live="off">
-      Depuis {kind === 'tétée' ? 'la fin de la dernière tétée' : 'le dernier biberon'} <b>{fmtDur(sec)}</b>
+    <div className="f-since num" aria-live="off">
+      <div className="fs-row"><span>Depuis le début du dernier repas <small>{meal.kind} · {hhmm(meal.start.toISOString())}</small></span><b>{since(meal.start)}</b></div>
+      <div className="fs-row"><span>Depuis la fin <small>{meal.running ? 'repas en cours' : meal.end ? `${hhmm(meal.end.toISOString())} · durée ${dur}` : 'fin non notée'}</small></span><b>{meal.running ? 'en cours' : meal.end ? since(meal.end) : '—'}</b></div>
     </div>
   )
 }
@@ -239,7 +242,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
   const today = dayKey(now)
   const rows = rowsForDay(sorted, today, s.settings.intervalMin)
   const total = rows.length ? rows[rows.length - 1].cumulMl : 0
-  const intake = lastIntake(sorted)
+  const meal = lastMeal(sorted)
   const reco = recommendedMl(s.settings, now)
   const last = sorted[sorted.length - 1]
   const nextAt = last ? new Date(new Date(last.ts).getTime() + s.settings.intervalMin * 60000) : null
@@ -393,7 +396,7 @@ export function Home({ s, sorted, now, onEdit, goSettings }: HomeProps) {
           <span className="tag">{vitD ? 'Vit. D donnée ✓' : 'Vit. D à donner'}</span>
           <svg className="nx-chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </button>
-        {intake && 'running' in intake ? <div className="f-chrono">Tétée en cours</div> : intake && <SinceLast ts={intake.at.toISOString()} kind={intake.kind} />}
+        {meal && <SinceLast meal={meal} />}
         {!s.listOpen ? (
           <div className="muted list-sum">{rows.length ? `${rows.length} session${rows.length > 1 ? 's' : ''} · ${fmtMl(total)} bus` : 'Rien pour l’instant aujourd’hui.'}</div>
         ) : rows.length ? <FeedList rows={rows} onEdit={onEdit} /> : <div className="muted">Rien pour l’instant aujourd’hui.</div>}

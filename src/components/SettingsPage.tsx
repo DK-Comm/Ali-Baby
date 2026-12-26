@@ -236,8 +236,12 @@ export function SettingsPage({ s }: { s: State }) {
       </div>
 
       {reset > 0 && (
-        <div className="modal" role="dialog" aria-modal="true" aria-label="Réinitialiser les données" onClick={() => setReset(0)}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+        <div className="gq-back" onClick={() => setReset(0)}>
+          <div className="gq reset-float" role="dialog" aria-modal="true" aria-label="Réinitialiser les données" onClick={(e) => e.stopPropagation()}>
+            <div className="gq-h">
+              <b>Réinitialiser · étape {reset} sur 2</b>
+              <button className="gq-x" aria-label="Fermer" onClick={() => setReset(0)}>✕</button>
+            </div>
             {reset === 1 ? (
               <>
                 <h3>Vous êtes sur le point d’effacer toutes les données</h3>

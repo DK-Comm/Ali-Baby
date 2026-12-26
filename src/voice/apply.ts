@@ -54,13 +54,13 @@ export const applyVoice = (actions: VoiceAction[], at = new Date()): (() => void
         else {
           bs[target].preparedMl = Math.max(bs[target].preparedMl, a.ml)
           bs[target].drunkMl = a.ml
-          f = withBottles(cur, bs)
+          f = { ...withBottles(cur, bs), endedAt: at.toISOString() }
         }
         break
       case 'rest':
         if (target >= 0) {
           bs[target].drunkMl = Math.max(0, bs[target].preparedMl - a.ml)
-          f = withBottles(cur, bs)
+          f = { ...withBottles(cur, bs), endedAt: at.toISOString() }
         }
         break
       case 'breastStart':

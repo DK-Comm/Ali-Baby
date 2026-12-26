@@ -19,6 +19,7 @@ export interface Feed {
   breastSide?: Side | null // sein dont le chrono tourne
   breastStart?: string | null // heure de début du chrono en cours
   breastEnd?: string | null // heure d'arrêt du dernier chrono de sein
+  endedAt?: string | null // fin de la session (bouton Terminer)
   bottles?: Bottle[] // biberon principal + compléments éventuels de la même session
   bottleMl: number // total bu sur la session (dérivé de bottles)
   preparedMl: number | null // total préparé sur la session (dérivé de bottles)
@@ -303,6 +304,22 @@ export const breastEndOf = (f: Feed): Date | null => {
  * Dernière prise pour le chrono « depuis » : le début du dernier biberon, ou la fin de la dernière tétée
  * si elle est plus récente. Tétée en cours : null + running.
  */
+/** Dernier repas (biberon et/ou tétée) : heure de début, heure de fin (null tant qu'il est en cours ou inconnue). */
+export const lastMeal = (sorted: Feed[]): { start: Date; end: Date | null; running: boolean; kind: 'biberon' | 'tétée' | 'biberon + sein' } | null => {
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const f = sorted[i]
+    const bib = bottlesOf(f).some((b) => b.preparedMl > 0)
+    const sein = !!f.breastStart || f.breastMin > 0 || !!f.breastL || !!f.breastR
+    if (!bib && !sein) continue
+    const running = !!f.breastStart || isOpen(f)
+    const ends = [f.endedAt, f.breastEnd].filter(Boolean).map((x) => new Date(x as string).getTime())
+    if (!ends.length && sein && !bib) { const e = breastEndOf(f); if (e) ends.push(e.getTime()) }
+    const end = running || !ends.length ? null : new Date(Math.max(...ends))
+    return { start: new Date(f.ts), end, running, kind: bib && sein ? 'biberon + sein' : bib ? 'biberon' : 'tétée' }
+  }
+  return null
+}
+
 export const lastIntake = (sorted: Feed[]): { at: Date; kind: 'biberon' | 'tétée' } | { running: true } | null => {
   let best: { at: Date; kind: 'biberon' | 'tétée' } | null = null
   for (const f of sorted) {

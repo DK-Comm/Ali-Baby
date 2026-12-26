@@ -525,7 +525,7 @@ function Ongoing({ feed, idx, no, open, onOpen, names, onEnded }: { feed: Feed; 
   }
   const finish = () => {
     const at = new Date()
-    const done = stopBreast(withCurrent(), at)
+    const done = { ...stopBreast(withCurrent(), at), endedAt: at.toISOString() }
     saveFeed(done)
     if (feed.breastStart) { const b = breastSecs(done, at); onEnded(`Tétée enregistrée · ${fmtDur(b.L + b.R)}`) }
     onOpen(false)
