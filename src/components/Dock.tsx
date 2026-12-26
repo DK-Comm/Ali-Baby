@@ -423,6 +423,14 @@ function Breast({ feed, onTap, onSet, compact }: { feed: Feed | null; onTap?: ()
  */
 export function Dock({ s, sorted, now, onStart, open, onOpen, editing, onEditEnd }: Props) {
   const last = sorted[sorted.length - 1]
+  // Confirmation visible à l'arrêt d'une tétée : on voit que c'est enregistré, on ne réappuie pas.
+  const [ended, setEnded] = useState<string | null>(null)
+  const endT = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const say = (msg: string) => {
+    clearTimeout(endT.current)
+    setEnded(msg)
+    endT.current = setTimeout(() => setEnded(null), 4000)
+  }
   // Choix « Donné par » : ce téléphone, l'autre parent, et l'auteur actuel s'il n'en fait pas partie (« Babou »…).
   const names = (author: string) => {
     const base = dutyNames(sorted, s.profile?.name ?? '', now)
@@ -432,12 +440,16 @@ export function Dock({ s, sorted, now, onStart, open, onOpen, editing, onEditEnd
     const no = sorted.filter((f) => f.ts.slice(0, 10) === editing.ts.slice(0, 10) && f.ts <= editing.ts).length
     return <Edit key={editing.id} initial={editing} no={no} onClose={onEditEnd} names={names(editing.author)} />
   }
-  if (last && isActive(last)) {
-    const idx = bottlesOf(last).findIndex((b) => b.drunkMl == null)
-    const no = sorted.filter((f) => f.ts.slice(0, 10) === last.ts.slice(0, 10)).length
-    return <Ongoing key={`${last.id}-${idx}`} feed={last} idx={idx} no={no} open={open} onOpen={onOpen} names={names(last.author)} />
+  // Une tétée qui tourne reste joignable même si une session plus récente a été créée entre-temps.
+  const running = [...sorted].reverse().find((f) => f.breastStart)
+  const cur = running ?? (last && isActive(last) ? last : null)
+  const toast = ended && <div className="undo-toast" role="status" onClick={() => setEnded(null)}><span>{ended}</span></div>
+  if (cur) {
+    const idx = bottlesOf(cur).findIndex((b) => b.drunkMl == null)
+    const no = sorted.filter((f) => f.ts.slice(0, 10) === cur.ts.slice(0, 10) && f.ts <= cur.ts).length
+    return <>{toast}<Ongoing key={`${cur.id}-${idx}`} feed={cur} idx={idx} no={no} open={open} onOpen={onOpen} names={names(cur.author)} onEnded={say} /></>
   }
-  return <Idle s={s} sorted={sorted} now={now} last={last} onStart={onStart} open={open} onOpen={onOpen} />
+  return <>{toast}<Idle s={s} sorted={sorted} now={now} last={last} onStart={onStart} open={open} onOpen={onOpen} /></>
 }
 
 function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' | 'sorted' | 'now' | 'onStart' | 'open' | 'onOpen'> & { last?: Feed }) {
@@ -497,7 +509,7 @@ function Idle({ s, sorted, now, last, onStart, open, onOpen }: Pick<Props, 's' |
   )
 }
 
-function Ongoing({ feed, idx, no, open, onOpen, names }: { feed: Feed; idx: number; no: number; open: boolean; onOpen: (o: boolean) => void; names: string[] }) {
+function Ongoing({ feed, idx, no, open, onOpen, names, onEnded }: { feed: Feed; idx: number; no: number; open: boolean; onOpen: (o: boolean) => void; names: string[]; onEnded: (msg: string) => void }) {
   const bottles = bottlesOf(feed)
   // Toujours repartir de la version enregistrée : une observation validée juste avant (perte du focus) n'est pas écrasée.
   const latest = (): Feed => getState().feeds[feed.id] ?? feed
@@ -512,7 +524,10 @@ function Ongoing({ feed, idx, no, open, onOpen, names }: { feed: Feed; idx: numb
     return withBottles(base, extra ? [...next, extra] : next)
   }
   const finish = () => {
-    saveFeed(stopBreast(withCurrent(), new Date()))
+    const at = new Date()
+    const done = stopBreast(withCurrent(), at)
+    saveFeed(done)
+    if (feed.breastStart) { const b = breastSecs(done, at); onEnded(`Tétée enregistrée · ${fmtDur(b.L + b.R)}`) }
     onOpen(false)
   }
   return (
@@ -543,6 +558,11 @@ function Ongoing({ feed, idx, no, open, onOpen, names }: { feed: Feed; idx: numb
           const empty = !next.breastStart && b.L + b.R < 15 && !bottlesOf(next).length && !next.urine && !next.stool && !next.vitD && !next.navel && !next.notes && next.tempC == null
           if (empty) deleteFeed(next.id)
           else saveFeed(next)
+          // Tétée arrêtée sur une session sans biberon en cours : la fenêtre se ferme avec la durée enregistrée.
+          if (!next.breastStart && !empty && bottlesOf(next).every((x) => x.drunkMl != null)) {
+            onEnded(`Tétée enregistrée · ${fmtDur(b.L + b.R)}`)
+            onOpen(false)
+          }
         }}
       />
         <button className="cta grow" onClick={finish}>✓ Terminer</button>

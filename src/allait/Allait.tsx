@@ -69,7 +69,8 @@ export function Allait({ s }: { s: State }) {
   const sorted = liveFeeds(s.feeds)
   const [tick, setTick] = useState(Date.now())
   const last = sorted[sorted.length - 1]
-  const running = last?.breastStart ? last : null
+  // La tétée qui tourne, même si une session plus récente a été notée entre-temps.
+  const running = [...sorted].reverse().find((f) => f.breastStart) ?? null
   useEffect(() => {
     if (!running) return
     const t = setInterval(() => setTick(Date.now()), 1000)
@@ -80,7 +81,7 @@ export function Allait({ s }: { s: State }) {
 
   const tap = (side: Side) => {
     const at = new Date()
-    const recent = last && (last.breastStart || at.getTime() - new Date(last.ts).getTime() < RECENT_MS) ? last : null
+    const recent = running ?? (last && at.getTime() - new Date(last.ts).getTime() < RECENT_MS ? last : null)
     const was = !!recent?.breastStart && recent.breastSide === side
     const f = tapBreast(recent ?? withBottles(blankFeed(at), []), side, at)
     saveFeed(f)
