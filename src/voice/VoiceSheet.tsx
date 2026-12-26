@@ -128,7 +128,7 @@ export function VoiceSheet({ onClose }: { onClose?: () => void }) {
           <div className="vs-listen">
             <b>Micro indisponible</b>
             <div className="muted">{step.msg}</div>
-            <button className="btn" onClick={close}>Fermer</button>
+            <div className="row" style={{ gap: 8 }}><button className="btn ghost" onClick={close}>Fermer</button><button className="btn primary" onClick={() => void listen()}><Wave size={16} /> Réessayer</button></div>
           </div>
         )}
       </div>

@@ -1297,3 +1297,24 @@ button.list-head h2 { flex: 1; margin: 0; }
 .reset-float { display: flex; flex-direction: column; gap: 10px; }
 .reset-float h3 { margin: 0; font-size: 18px; line-height: 1.3; }
 .reset-float p { margin: 0; font-size: 14.5px; line-height: 1.45; }
+
+/* Stats : carte Pauses */
+.pz-big { margin: 4px 0 8px; }
+.pz-big > div, .pz-grid > div { display: flex; flex-direction: column; gap: 1px; }
+.pz-big small, .pz-grid small { font-size: 12px; color: var(--text-2); }
+.pz-big b { font-size: 30px; color: var(--accent); line-height: 1.1; }
+.pz-big span { font-size: 13px; }
+.pz-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.pz-grid b { font-size: 18px; }
+.pz-map { width: 100%; height: auto; display: block; }
+.pz-row { fill: var(--surface-2); }
+.pz-p { fill: #cfe9dc; }
+.pz-p.top { fill: #4fae86; }
+.pz-m { fill: var(--accent); }
+.pz-grid-l { stroke: var(--line); stroke-width: .6; }
+.pz-ax { font-size: 8.5px; fill: var(--text-2); }
+.pz-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--text-2); margin-top: 6px; }
+.pz-legend i { display: inline-block; width: 12px; height: 9px; border-radius: 2px; margin-right: -4px; }
+.pz-legend i.m { background: var(--accent); } .pz-legend i.p { background: #cfe9dc; } .pz-legend i.t { background: #4fae86; }
+.pz-foot { font-size: 12px; margin-top: 8px; }
+:root[data-dark='1'] .pz-p { fill: #2f4d40; }

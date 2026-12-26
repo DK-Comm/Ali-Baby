@@ -1,3 +1,4 @@
+import { PauseCard } from './Pauses'
 import { StoolCard } from '../diaper/Diapers'
 import { useState } from 'react'
 import { addDays, bottleGivers, breastSecs, dayKey, dayStart, dayTotals, Feed, fmtDuration, fmtMin, fmtMl, isOpen, mlParts, predictNext, recommendedMl, rowsForDay, wasteByDay, wasteMl } from '../model'
@@ -327,6 +328,10 @@ export function Stats({ s, sorted, now }: { s: State; sorted: Feed[]; now: Date 
                 },
               ]
             : []),
+          {
+            id: 'pauses',
+            node: <PauseCard sorted={sorted} keys={keys} name={name} />,
+          },
           {
             id: 'stool',
             node: <StoolCard s={s} sorted={sorted} now={now} />,

@@ -213,3 +213,20 @@ describe('formats', () => {
     expect(fmtMl(8908)).toBe('8,91 L')
   })
 })
+
+import { mealsOf, pausesOf } from './components/Pauses'
+describe('pauses', () => {
+  it('fusionne biberon + sein, calcule les pauses, ignore le papier et les écarts > 8 h', () => {
+    const f = (id: string, ts: string, extra: object) => ({ id, ts, author: 'Karine', bottles: [], bottleMl: 0, breastMin: 0, updatedAt: ts, ...extra }) as never
+    const feeds = [
+      f('p', '2026-12-20T00:00:00.000Z', { author: 'Papier', bottles: [{ preparedMl: 60, drunkMl: 60 }] }),
+      f('a', '2026-12-20T10:00:00.000Z', { bottles: [{ preparedMl: 90, drunkMl: 80 }], endedAt: '2026-12-20T10:20:00.000Z' }),
+      f('b', '2026-12-20T13:00:00.000Z', { breastMin: 30, breastL: 1800, breastEnd: '2026-12-20T13:30:00.000Z' }),
+      f('c', '2026-12-21T03:00:00.000Z', { bottles: [{ preparedMl: 90, drunkMl: 90 }] }),
+    ]
+    const m = mealsOf(feeds)
+    expect(m.length).toBe(3)
+    const p = pausesOf(m)
+    expect(p.map((x) => x.min)).toEqual([160]) // 10:20 → 13:00 ; 13:30 → 03:00 (13 h 30) ignorée
+  })
+})
